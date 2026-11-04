@@ -418,13 +418,40 @@ static void render_output_effect(
 
 // The screen slot, then the cursor slot over its result.
 void render_output_effects(struct scene_output_effects* effects, const struct render_data* data) {
-  if (effects == NULL || (data->effect_capture && !data->include_capture_effects)) {
+  const bool effects_visible = effects != NULL && (!data->effect_capture || data->include_capture_effects);
+  const struct wlr_box whole = {.width = data->logical.width, .height = data->logical.height};
+  if (effects_visible) {
+    render_output_effect(
+        effects->screen, &effects->screen_parameters, &effects->screen_history, &whole, NULL, NULL, data
+    );
+  }
+  struct wlr_scene_output* output = data->output;
+  if (output->inner_border_width > 0 && (!data->effect_capture || output->inner_border_in_capture)) {
+    struct wlr_box box = whole;
+    transform_output_box(&box, data);
+    const int width =
+        fminf(roundf(output->inner_border_width * data->scale), (fminf(box.width, box.height) - 1.0f) / 2.0f);
+    if (width > 0) {
+      const struct fx_render_border_options border = {
+          .box = box,
+          .clip = &data->damage,
+          .clipped_region = {.area = {box.x + width, box.y + width, box.width - 2 * width, box.height - 2 * width}},
+          .inner_width = width,
+          .inner_color = {
+              output->inner_border_color[0], output->inner_border_color[1], output->inner_border_color[2],
+              output->inner_border_color[3]
+          },
+      };
+      struct fx_gles_render_pass* pass = fx_get_render_pass(data->render_pass);
+      if (output->draw_inner_border == NULL
+          || !output->draw_inner_border(output->inner_border_data, pass, output->output->renderer, &border)) {
+        fx_render_pass_add_border(pass, &border);
+      }
+    }
+  }
+  if (!effects_visible) {
     return;
   }
-  const struct wlr_box whole = {.width = data->logical.width, .height = data->logical.height};
-  render_output_effect(
-      effects->screen, &effects->screen_parameters, &effects->screen_history, &whole, NULL, NULL, data
-  );
   if (effects->cursor == NULL || !effects->pointer_visible) {
     return;
   }
