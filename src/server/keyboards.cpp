@@ -1,6 +1,8 @@
 #include "server/keyboards.h"
 
 #include "config/config.h"
+#include "input/cursor.h"
+#include "view/view.h"
 #include "core/log.h"
 #include "input/eis.h"
 #include "input/global_shortcuts_controller.h"
@@ -178,6 +180,15 @@ namespace umbriel {
     }
     wlr_seat* seat = m_server.seat()->wlr();
     wlr_surface* previous = seat->keyboard_state.focused_surface;
+    if (previous != nullptr && surface != nullptr
+        && wlr_surface_get_root_surface(previous) != wlr_surface_get_root_surface(surface)
+        && (grab == Grab::Bypass || !wlr_seat_keyboard_has_grab(seat))) {
+      if (View* view = View::fromSurface(wlr_surface_get_root_surface(previous));
+          view != nullptr && (view->preservesXwaylandFocus() || view->restoresXwaylandPointer())) {
+        m_server.clearClientInputPreservingActivation();
+        m_server.cursor()->releaseRuleConfinement(*view);
+      }
+    }
     const bool leavesXwayland = m_server.xwayland() != nullptr
         && previous != nullptr
         && wlr_xwayland_surface_try_from_wlr_surface(previous) != nullptr
@@ -264,6 +275,7 @@ namespace umbriel {
   }
 
   void Keyboards::notifyClearFocus() {
+    m_server.cursor()->rememberLockedXwaylandPointer();
     wlr_seat* seat = m_server.seat()->wlr();
     // Remember what the outgoing surface was using, but leave the active layout
     // alone because no incoming surface has a layout to restore.

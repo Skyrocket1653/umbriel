@@ -36,6 +36,9 @@ namespace umbriel {
     if (!effects.any()) {
       return;
     }
+    if (m_xwayland != nullptr) {
+      m_xwayland->scheduleFocusClear();
+    }
     if (effects.viewChrome) {
       prepareChalkMasks(m_renderer, config());
     }
