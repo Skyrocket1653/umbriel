@@ -11,6 +11,7 @@
 #include "server/ipc.h"
 #include "server/keyboards.h"
 #include "server/pointer_devices.h"
+#include "scene/chalk_border.h"
 #include "server/server.h"
 #include "server/tablet_devices.h"
 #include "server/touch_devices.h"
@@ -34,6 +35,9 @@ namespace umbriel {
   void Server::applyConfig(const ConfigEffects& effects) {
     if (!effects.any()) {
       return;
+    }
+    if (effects.viewChrome) {
+      prepareChalkMasks(m_renderer, config());
     }
     // Settle every interaction whose meaning depends on the workspace axis or the
     // layout objects about to be replaced, while those still exist.

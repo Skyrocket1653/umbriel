@@ -98,6 +98,21 @@ namespace umbriel {
     const float effective = effectiveOpacity();
     // A composited fade captures the backdrop with the window; otherwise only surfaces carry the fade.
     m_presentation.setBackdropAlpha(fadeComposited() ? 1.0F : m_fadeAlpha);
+    if (m_chalkBorder) {
+      m_chalkBorder->setOpacity(effective);
+    }
+    if (m_captureChalkBorder) {
+      m_captureChalkBorder->setOpacity(effective);
+    }
+    for (auto* inset : {m_insetBorder, m_captureInsetBorder}) {
+      if (inset == nullptr || !inset->node.enabled) {
+        continue;
+      }
+      const auto& colors = m_decoration.borderColors();
+      float color[4];
+      premultiplied(color, m_borderFocusedState ? colors.focused : colors.unfocused, effective);
+      wlr_scene_border_set_colors(inset, color, color);
+    }
     applyBorderColors();
     // The analytic fallback still follows the lifecycle fade. Shader-shaped
     // shadows get their opacity from captured pixels instead of this multiplier.

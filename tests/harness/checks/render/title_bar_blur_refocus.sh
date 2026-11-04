@@ -165,6 +165,32 @@ expect_rounded_corners "$window"
 
 echo "transparent-border title bars retained rounded corners through focus, blur, scaling, and window overrides"
 
+base_config=$(cat "$UMBRIEL_CONFIG")
+
+# A patterned, hidden, or inset border cannot use opaque fallback colors to hide the title fill's inner arc.
+for border in chalk off inset; do
+  style=$border
+  placement=outside
+  [[ $border == inset ]] && style=solid && placement=inset
+  cat >>"$UMBRIEL_CONFIG" <<EOF_CONFIG
+[[window_rule]]
+match.title = "^blur-refocus-"
+border_color_unfocused = "#F0EFF7FF"
+border.style = "$style"
+border.placement = "$placement"
+border.chalk.background = "#00000000"
+border.chalk.foreground = ["#00000000"]
+EOF_CONFIG
+  "$UMBRIEL" msg config-reload >/dev/null
+  settle_frame
+  window=$("$UMBRIEL" windows --json | jq -c '.[] | select(.active == false)')
+  expect_rounded_corners "$window"
+done
+
+echo "native border styles preserve rounded title fill when the outside ring is transparent or absent"
+
+printf '%s\n' "$base_config" >"$UMBRIEL_CONFIG"
+
 # Near-opaque title bars must clip their background inside the inner border so
 # a contrasting title fill never shows a square corner through the outer border.
 sed -i 's/^corner_radius = 15$/corner_radius = 21\nouter_border_width = 6/; s/^border_width = 4$/border_width = 2/; s/^background = .*/background = "#00FF00FF"/; s/^unfocused = "#F0EFF7FF"$/unfocused = "#F0EFF7FF"\nfocused = "#000000FF"\nouter = "#000000FF"/' "$UMBRIEL_CONFIG"
