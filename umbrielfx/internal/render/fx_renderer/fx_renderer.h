@@ -242,6 +242,8 @@ struct fx_renderer {
   // DMA-BUF layouts a pass renders through a readback framebuffer
   struct wlr_drm_format_set readback_formats;
 
+  GLuint chalk_masks;
+  int chalk_mask_rows;
   bool is_gles3;
   bool nvidia_sync_workaround;
 
