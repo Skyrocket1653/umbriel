@@ -105,35 +105,38 @@ void render_border_entry(
   fx_corner_radii_transform(node_transform, &border_seam_corners);
   fx_corner_radii_transform(node_transform, &border_outer_corners);
 
-  fx_render_pass_add_border(
-      fx_pass,
-      &(struct fx_render_border_options){
-          .box = dst_box,
-          .clip = render_region,
-          .clipped_region =
-              {
-                  .area = border_clipped_region_box,
-                  .corners = fx_corner_radii_scale(border_clipped_corners, data->scale),
-              },
-          .seam_corners = fx_corner_radii_scale(border_seam_corners, data->scale),
-          .outer_corners = fx_corner_radii_scale(border_outer_corners, data->scale),
-          .inner_width = scene_border->inner_width * data->scale,
-          .outer_width = scene_border->outer_width * data->scale,
-          .inner_color =
-              {
-                  .r = scene_border->inner_color[0],
-                  .g = scene_border->inner_color[1],
-                  .b = scene_border->inner_color[2],
-                  .a = scene_border->inner_color[3],
-              },
-          .outer_color = {
-              .r = scene_border->outer_color[0],
-              .g = scene_border->outer_color[1],
-              .b = scene_border->outer_color[2],
-              .a = scene_border->outer_color[3],
+  const struct fx_render_border_options border_options = {
+      .box = dst_box,
+      .clip = render_region,
+      .clipped_region =
+          {
+              .area = border_clipped_region_box,
+              .corners = fx_corner_radii_scale(border_clipped_corners, data->scale),
           },
-      }
-  );
+      .seam_corners = fx_corner_radii_scale(border_seam_corners, data->scale),
+      .outer_corners = fx_corner_radii_scale(border_outer_corners, data->scale),
+      .inner_width = scene_border->inner_width * data->scale,
+      .outer_width = scene_border->outer_width * data->scale,
+      .inner_color =
+          {
+              .r = scene_border->inner_color[0],
+              .g = scene_border->inner_color[1],
+              .b = scene_border->inner_color[2],
+              .a = scene_border->inner_color[3],
+          },
+      .outer_color = {
+          .r = scene_border->outer_color[0],
+          .g = scene_border->outer_color[1],
+          .b = scene_border->outer_color[2],
+          .a = scene_border->outer_color[3],
+      },
+  };
+  if (!(scene_border->draw_pattern != NULL
+      && scene_border->draw_pattern(
+          scene_border->pattern_data, fx_pass, data->output->output->renderer, &border_options
+      ))) {
+    fx_render_pass_add_border(fx_pass, &border_options);
+  }
 }
 
 void render_shadow_entry(

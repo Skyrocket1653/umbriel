@@ -9,6 +9,7 @@
 #include "output/hdr_transition.h"
 #include "output/page_flip_retry.h"
 #include "output/vrr_transition.h"
+#include "scene/chalk_border.h"
 #include "scene/effect_audio.h"
 #include "scene/effect_selection.h"
 #include "scene/live_effect_uniforms.h"
@@ -99,6 +100,7 @@ namespace umbriel {
     // Pushes the effect capture policy and the screen and cursor presets to this output's scene. Detached while
     // effects are suspended; the instances are visible only while the output is enabled.
     void applyOutputEffects();
+    void applyScreenBorder();
     EffectSlot& screenEffectSlot() { return m_screenEffectSlot; }
     const EffectSlot& screenEffectSlot() const { return m_screenEffectSlot; }
     OutputZoom& zoom() { return *m_zoom; }
@@ -361,6 +363,7 @@ namespace umbriel {
     std::unique_ptr<OutputZoom> m_zoom;
     EffectAudio m_effectAudio{}; // bands and availability latched at the last effect frame
     uint64_t m_effectFrames = 0;
+    std::unique_ptr<ChalkBorder> m_chalkBorder;
     float m_effectSeconds = 0.0F;
     bool m_outputEffectsTimed = false; // a visible screen or cursor instance here reads umbriel_time
     std::optional<LiveEffectUniforms> m_effectLiveUniforms; // values latched for the selected screen program

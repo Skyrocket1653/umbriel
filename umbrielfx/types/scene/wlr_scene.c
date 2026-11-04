@@ -1158,6 +1158,44 @@ void wlr_scene_rect_set_color(struct wlr_scene_rect* rect, const float color[sta
   scene_node_update(&rect->node, NULL);
 }
 
+void wlr_scene_border_damage(struct wlr_scene_border* border) {
+  int x, y;
+  if (!wlr_scene_node_coords(&border->node, &x, &y)) {
+    return;
+  }
+  const struct wlr_box* hole = &border->clipped_region.area;
+  const struct fx_corner_radii* corners = &border->clipped_region.corners;
+  const int inset =
+      fmaxf(fmaxf(corners->top_left, corners->top_right), fmaxf(corners->bottom_left, corners->bottom_right)) + 1;
+  pixman_region32_t region;
+  pixman_region32_init_rect(&region, x, y, border->width, border->height);
+  if (hole->width > 2 * inset && hole->height > 2 * inset) {
+    pixman_region32_t center;
+    pixman_region32_init_rect(
+        &center, x + hole->x + inset, y + hole->y + inset, hole->width - 2 * inset, hole->height - 2 * inset
+    );
+    pixman_region32_subtract(&region, &region, &center);
+    pixman_region32_fini(&center);
+  }
+  pixman_region32_t visible;
+  pixman_region32_init(&visible);
+  scene_node_visibility(&border->node, &visible);
+  pixman_region32_intersect(&region, &region, &visible);
+  pixman_region32_fini(&visible);
+  scene_node_note_update(&border->node);
+  scene_damage_outputs(scene_node_get_root(&border->node), &region);
+  pixman_region32_fini(&region);
+}
+
+void wlr_scene_border_set_pattern(struct wlr_scene_border* border, wlr_scene_border_draw_func draw, void* data) {
+  if (border->draw_pattern == draw && border->pattern_data == data) {
+    return;
+  }
+  border->draw_pattern = draw;
+  border->pattern_data = data;
+  scene_node_update(&border->node, NULL);
+}
+
 static void scene_buffer_handle_buffer_release(struct wl_listener* listener, void* data) {
   struct wlr_scene_buffer* scene_buffer = wl_container_of(listener, scene_buffer, buffer_release);
 
@@ -1950,19 +1988,15 @@ scene_node_at_iterator(struct wlr_scene_node* node, int lx, int ly, const pixman
     struct wlr_scene_rect* rect = wlr_scene_rect_from_node(node);
     if (!rect->accepts_input) {
       return false;
-    } else if (
-        !wlr_box_empty(&rect->clipped_region.area)
-        && wlr_box_contains_point(&rect->clipped_region.area, rx, ry) != rect->clipped_region.inside
-    ) {
+    } else if (!wlr_box_empty(&rect->clipped_region.area)
+               && wlr_box_contains_point(&rect->clipped_region.area, rx, ry) != rect->clipped_region.inside) {
       // The retained side of the clip also owns input.
       return false;
     }
-  } else if (
-      node->type == WLR_SCENE_NODE_BORDER
-      || node->type == WLR_SCENE_NODE_SHADOW
-      || node->type == WLR_SCENE_NODE_OPTIMIZED_BLUR
-      || node->type == WLR_SCENE_NODE_BLUR
-  ) {
+  } else if (node->type == WLR_SCENE_NODE_BORDER
+             || node->type == WLR_SCENE_NODE_SHADOW
+             || node->type == WLR_SCENE_NODE_OPTIMIZED_BLUR
+             || node->type == WLR_SCENE_NODE_BLUR) {
     // Disable interaction
     return false;
   }
@@ -2624,6 +2658,47 @@ void wlr_scene_output_damage_box(struct wlr_scene_output* scene_output, const st
   pixman_region32_fini(&damage);
 }
 
+void wlr_scene_output_damage_inner_border(struct wlr_scene_output* output) {
+  int width, height;
+  wlr_output_transformed_resolution(output->output, &width, &height);
+  if (width <= 0 || height <= 0) {
+    return;
+  }
+  const int inset = fminf(ceilf(output->inner_border_width * output->output->scale), fminf(width, height) / 2);
+  if (inset <= 0) {
+    return;
+  }
+  const struct wlr_box edges[] = {
+      {0, 0, width, inset},
+      {0, height - inset, width, inset},
+      {0, inset, inset, height - 2 * inset},
+      {width - inset, inset, inset, height - 2 * inset},
+  };
+  for (size_t i = 0; i < sizeof(edges) / sizeof(edges[0]); ++i) {
+    wlr_scene_output_damage_box(output, &edges[i]);
+  }
+}
+
+void wlr_scene_output_set_inner_border(
+    struct wlr_scene_output* output, wlr_scene_border_draw_func draw, void* data, int width, bool in_capture,
+    const float color[4]
+) {
+  if (output->draw_inner_border == draw
+      && output->inner_border_data == data
+      && output->inner_border_width == width
+      && output->inner_border_in_capture == in_capture
+      && memcmp(output->inner_border_color, color, sizeof(output->inner_border_color)) == 0) {
+    return;
+  }
+  wlr_scene_output_damage_inner_border(output);
+  output->draw_inner_border = draw;
+  output->inner_border_data = data;
+  output->inner_border_width = width;
+  output->inner_border_in_capture = in_capture;
+  memcpy(output->inner_border_color, color, sizeof(output->inner_border_color));
+  wlr_scene_output_damage_inner_border(output);
+}
+
 static void scene_output_handle_needs_frame(struct wl_listener* listener, void* data) {
   struct wlr_scene_output* scene_output = wl_container_of(listener, scene_output, output_needs_frame);
   wlr_output_schedule_frame(scene_output->output);
@@ -2816,7 +2891,8 @@ bool scene_node_invisible(struct wlr_scene_node* node) {
     return rect->color[3] == 0.f;
   } else if (node->type == WLR_SCENE_NODE_BORDER) {
     struct wlr_scene_border* border = wlr_scene_border_from_node(node);
-    return (border->inner_width <= 0 || border->inner_color[3] == 0.f)
+    return border->draw_pattern == NULL
+        && (border->inner_width <= 0 || border->inner_color[3] == 0.f)
         && (border->outer_width <= 0 || border->outer_color[3] == 0.f);
   } else if (node->type == WLR_SCENE_NODE_BUFFER) {
     struct wlr_scene_buffer* buffer = wlr_scene_buffer_from_node(node);
@@ -3658,9 +3734,10 @@ static bool scene_output_build_state(
 
   bool capture_unavailable = capture_exclusion && scene_output->scene->capture_policy_failed;
   render_data.capture_exclusion = capture_exclusion;
-  bool unfiltered_pass = !capture_unavailable
-      && (capture_exclusion
-          || (capture_pending && in_place_visible && (output_effects == NULL || !output_effects->in_capture)));
+  const bool display_only_border = scene_output->inner_border_width > 0 && !scene_output->inner_border_in_capture;
+  const bool display_only_effects = in_place_visible && (output_effects == NULL || !output_effects->in_capture);
+  bool unfiltered_pass =
+      !capture_unavailable && (capture_exclusion || (capture_pending && (display_only_effects || display_only_border)));
   if (unfiltered_pass && output_effects == NULL) {
     output_effects = scene_output_effects_get(scene_output, true);
     unfiltered_pass = output_effects != NULL;
@@ -3735,15 +3812,13 @@ static bool scene_output_build_state(
     scanout_status = WLR_SCENE_DIRECT_SCANOUT_DISABLED;
   } else if (options->capture_sdr || options->capture_exclusion) {
     scanout_status = WLR_SCENE_DIRECT_SCANOUT_CAPTURE;
-  } else if (
-      options->color_transform != NULL
-      || render_gamma_lut
-      || scene_output_hdr_white_point_active(scene_output, output_pending_image_description(output, state))
-  ) {
+  } else if (options->color_transform != NULL
+             || render_gamma_lut
+             || scene_output_hdr_white_point_active(scene_output, output_pending_image_description(output, state))) {
     scanout_status = WLR_SCENE_DIRECT_SCANOUT_COLOR;
   } else if (list_len == 0) {
     scanout_status = WLR_SCENE_DIRECT_SCANOUT_NO_CANDIDATE;
-  } else if (list_len > 1) {
+  } else if (list_len > 1 || scene_output->inner_border_width > 0) {
     scanout_status = WLR_SCENE_DIRECT_SCANOUT_COMPOSITED;
   } else if (debug_damage == WLR_SCENE_DEBUG_DAMAGE_HIGHLIGHT) {
     scanout_status = WLR_SCENE_DIRECT_SCANOUT_DEBUG_DAMAGE;
