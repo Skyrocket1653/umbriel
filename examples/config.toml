@@ -577,3 +577,10 @@ action = "overview-open"
 # [[layer_rule]]
 # match.namespace = "^noctalia-notification$"
 # block_capture = true
+
+# Optional Xwayland game compatibility (replace the app ID).
+# [[window_rule]]
+# match.is_xwayland = true
+# match.app_id = "^YOUR_GAME_APP_ID$"
+# xwayland.preserve_focus = true
+# xwayland.restore_pointer = true

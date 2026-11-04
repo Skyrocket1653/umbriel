@@ -826,6 +826,7 @@ namespace umbriel {
     // The close snapshot already carries the shade. Unfocusing on the way out may have started a fade.
     m_focusDim.snap(1.0);
     syncFocusShade();
+    m_xwaylandPointerResume.reset();
     if (m_chalkBorder) {
       m_chalkBorder->configure({}, false);
     }

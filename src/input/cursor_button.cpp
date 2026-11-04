@@ -42,6 +42,7 @@ namespace umbriel {
     }
     noteActivity();
     if (pressed) {
+      cancelUnclaimedXwaylandPointerRestore();
       m_server->notifyInputActivity();
       cancelHotCorner();
       m_server->cancelModifierTap();
@@ -454,12 +455,27 @@ namespace umbriel {
     // Pointer focus must match the surface under the cursor before the button
     // event so wl_data_device drag serial validation succeeds.
     wlr_seat* seat = m_server->seat()->wlr();
+    View* previous = View::fromSurface(seat->keyboard_state.focused_surface);
+    const bool outgoingCompatibility =
+        previous != nullptr && (previous->preservesXwaylandFocus() || previous->restoresXwaylandPointer());
+    if (outgoingCompatibility) {
+      rememberLockedXwaylandPointer();
+    }
+    const bool focusBeforeButton = view != nullptr
+        && (outgoingCompatibility || view->preservesXwaylandFocus() || view->restoresXwaylandPointer())
+        && m_server->exclusiveKeyboardLayer() == nullptr && !isXdgPopupSurface(surface);
+    if (focusBeforeButton) {
+      m_server->focusView(view, FocusReason::PointerPress);
+    }
     if (surface != nullptr) {
       setPointerFocus(surface, sx, sy, timeMsec);
     } else {
       clearPointerFocus();
     }
 
+    if (Xwayland* xwayland = m_server->xwayland()) {
+      xwayland->preparePointerTarget(seat->pointer_state.focused_surface, true);
+    }
     m_server->seat()->notifyPointerModifiers();
     const uint32_t serial = wlr_seat_pointer_notify_button(seat, timeMsec, button, WL_POINTER_BUTTON_STATE_PRESSED);
     if (serial != 0 && seat->pointer_state.button_count == 1) {
@@ -471,7 +487,7 @@ namespace umbriel {
       }
     } else if (m_server->exclusiveKeyboardLayer() == nullptr) {
       if (view != nullptr) {
-        if (!isXdgPopupSurface(surface)) {
+        if (!focusBeforeButton && !isXdgPopupSurface(surface)) {
           m_server->focusView(view, FocusReason::PointerPress);
         }
       } else if (surface == nullptr || wlr_xwayland_surface_try_from_wlr_surface(surface) == nullptr) {
