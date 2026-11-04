@@ -942,6 +942,7 @@ namespace umbriel {
   void Server::clearClientInputPreservingActivation() {
     // Keep this order shared with overview: keyboard leave, pointer leave, then constraint deactivation.
     // In particular, do not apply a locked-pointer cursor hint after entering the incoming client.
+    m_cursor->rememberLockedXwaylandPointer();
     clearKeyboardFocus(false);
     m_cursor->clearPointerFocus();
     m_cursor->clearConstraint();
