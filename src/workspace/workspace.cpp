@@ -2576,14 +2576,36 @@ namespace umbriel {
     return true;
   }
 
-  bool Workspace::consumeFocused(int direction) {
+  bool Workspace::consumeFocused(int direction, bool keepFullscreenAdjacent) {
     flushArrange();
+    if (ScrollingLayout* scrolling = scrollingLayout(); keepFullscreenAdjacent && scrolling != nullptr) {
+      const int source = scrolling->columnOf(m_focusedView);
+      const int target = source + direction;
+      const auto& columns = scrolling->columns();
+      if (source >= 0 && target >= 0 && target < static_cast<int>(columns.size())) {
+        const Column& column = columns[static_cast<size_t>(target)];
+        const bool coversColumn = std::ranges::any_of(column.views, [&](View* view) {
+          return !hiddenTab(column, view) && (view->scheduledFullscreen() || view->currentFullscreen());
+        });
+        if (coversColumn) {
+          // Keep both lanes intact so the fullscreen window cannot cover the moved window.
+          scrolling->moveColumn(source, target);
+          revealMovedFocusedColumn(source);
+          markArrange();
+          return true;
+        }
+      }
+    }
     if (!m_layout->consume(m_focusedView, direction)) {
       return false;
     }
     ensureFocusedVisible();
     markArrange();
     return true;
+  }
+
+  bool Workspace::consumeOrExpelFocused(int direction) {
+    return expelFocused(direction) || consumeFocused(direction, true);
   }
 
   bool Workspace::consumeFromFocused(int direction) {
@@ -2640,7 +2662,7 @@ namespace umbriel {
     if (scrollingVertical()) {
       return moveWithinLane(direction);
     }
-    return expelFocused(direction) || consumeFocused(direction);
+    return consumeOrExpelFocused(direction);
   }
 
   bool Workspace::moveFocusedVertical(int direction) {
