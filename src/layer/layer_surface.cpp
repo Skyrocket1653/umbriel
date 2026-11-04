@@ -332,12 +332,14 @@ namespace umbriel {
 
     wlr_seat* seat = m_server->seat()->wlr();
     wlr_surface* surface = m_layerSurface->surface;
-    // Remember the window losing the keyboard so releasing the layer can hand it back, even on another output.
+    // Remember the window losing the keyboard so the layer can restore focus across outputs.
     if (View* previous = View::fromSurface(seat->keyboard_state.focused_surface)) {
       m_server->noteSeatHandoffToLayer(previous);
     }
-    // Layers take the seat: drop every window's activated/border so none stay "focused".
-    m_server->deactivateViews(nullptr);
+    // Overview chrome takes keyboard input while the selected window keeps its focused appearance.
+    if (m_server->overview() == nullptr || !m_server->overview()->active()) {
+      m_server->deactivateViews(nullptr);
+    }
     if (seat->keyboard_state.focused_surface == surface) {
       return;
     }
@@ -359,7 +361,9 @@ namespace umbriel {
       return;
     }
 
-    m_server->deactivateViews(nullptr);
+    if (m_server->overview() == nullptr || !m_server->overview()->active()) {
+      m_server->deactivateViews(nullptr);
+    }
     // focus() would end the popup's keyboard grab, and wlroots answers that by dismissing the popup. Enter past it.
     m_server->notifyKeyboardEnter(m_layerSurface->surface, Server::KeyboardGrab::Bypass);
     m_server->refreshOutputPolicies();
