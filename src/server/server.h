@@ -195,6 +195,8 @@ namespace umbriel {
     bool hasCopyCaptureFor(const wlr_output* output) const;
     // True while a live image-copy session reads `output` as a whole.
     bool outputCaptured(const wlr_output* output) const;
+    // Refresh native screen borders after capture or output focus changes.
+    void refreshScreenBorders();
     wlr_tearing_control_manager_v1* tearingControlManager() const { return m_tearingControlManager; }
     // True when any surface in the tree, subsurfaces included, carries the async tearing-control hint.
     bool surfaceTreeTearingAsync(wlr_surface* surface) const;
@@ -338,6 +340,8 @@ namespace umbriel {
     bool viewCaptured(const View& view) const;
     // Lock the next group on one physical keyboard, then synchronize matching
     // named layouts across the remaining keyboards.
+    // Release real client input without changing window activation, as overview does.
+    void clearClientInputPreservingActivation();
     void notifyOverviewChanged();
     void notifySubmapChanged();
     // Paced windows-event notification: one snapshot per interval (see EventPacer), however many window-list-relevant
@@ -441,7 +445,7 @@ namespace umbriel {
     void refocusExplicit(Output* preferred) { m_focus.refocusExplicit(preferred); }
     void refreshLayerFocus(Output* output) { m_focus.refreshLayerFocus(output); }
     void reconcileDynamicWorkspaces();
-    void clearKeyboardFocus() { m_focus.clearKeyboardFocus(); }
+    void clearKeyboardFocus(bool deactivate = true) { m_focus.clearKeyboardFocus(deactivate); }
     void deactivateViews(View* except = nullptr) { m_focus.deactivateViews(except); }
     LayerSurface* exclusiveKeyboardLayer() const { return m_focus.exclusiveKeyboardLayer(); }
     // Lets a caller other than View's own close animation drive the snapshot with its own duration/curve/style.
@@ -540,6 +544,8 @@ namespace umbriel {
       wl_listener destroy{};
     };
     static void destroyPendingVirtualKeyboard(PendingVirtualKeyboard* pending);
+    // Use pointer output when keyboard focus is absent.
+    bool outputFocused(const Output& output) const;
     void beginSessionLock(wlr_session_lock_v1* lock);
     void recreateRenderer();
     void applyConfig(const ConfigEffects& effects);

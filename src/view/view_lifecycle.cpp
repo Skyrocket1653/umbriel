@@ -826,6 +826,18 @@ namespace umbriel {
     // The close snapshot already carries the shade. Unfocusing on the way out may have started a fade.
     m_focusDim.snap(1.0);
     syncFocusShade();
+    if (m_chalkBorder) {
+      m_chalkBorder->configure({}, false);
+    }
+    if (m_insetBorder != nullptr) {
+      wlr_scene_node_set_enabled(&m_insetBorder->node, false);
+    }
+    if (m_captureInsetBorder != nullptr) {
+      wlr_scene_node_set_enabled(&m_captureInsetBorder->node, false);
+    }
+    if (m_captureChalkBorder) {
+      m_captureChalkBorder->configure({}, false);
+    }
     m_floatedByStackingLayout = false;
     if (m_workspace != nullptr) {
       m_workspace->syncFloatingStack(this);

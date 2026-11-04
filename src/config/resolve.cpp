@@ -529,6 +529,16 @@ namespace umbriel {
       if (rule.titleBarMinimizeGlyphHover) {
         resolved.titleBarMinimizeGlyphHover = rule.titleBarMinimizeGlyphHover;
       }
+      if (rule.borderStyle) {
+        resolved.borderStyle = rule.borderStyle;
+      }
+      if (rule.borderPlacement) {
+        resolved.borderPlacement = rule.borderPlacement;
+      }
+      if (rule.borderInCapture) {
+        resolved.borderInCapture = rule.borderInCapture;
+      }
+      resolved.borderChalk.overlay(rule.borderChalk);
       if (rule.borderWidth) {
         resolved.borderWidth = rule.borderWidth;
       }

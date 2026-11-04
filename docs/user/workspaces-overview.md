@@ -4,6 +4,8 @@ The overview displays every workspace and lets you navigate, focus, close, and m
 
 ![The workspace overview showing the windows of each workspace](assets/workspaces-overview.webp)
 
+Opening overview preserves the selected window's activation, focused appearance and `match.is_focused` rules. Selecting another window transfers that state, including when the shell holds an overview keyboard-capture layer. Keyboard input stays with overview or its shell UI until overview closes; the selected application does not receive it.
+
 ## All-window spread
 
 `umbriel msg overview-toggle spread` toggles a fullscreen spread of windows from every workspace and output on the invoking output. A [touchpad gesture](input.md#touchpad-gestures) set to `"overview_spread"` opens it following the fingers. It shares the workspace overview's live windows, decorations, and effects, and its settings: `background_blur`, `colors.overview.background_tint`, and `[animation.overview]`.
