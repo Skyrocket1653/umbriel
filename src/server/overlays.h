@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <string>
 #include <vector>
 
 struct wlr_scene_tree;
@@ -26,6 +27,7 @@ namespace umbriel {
     // Builds the overlays once startup has outputs and configuration.
     void start(bool showCheatsheet);
     void showDiagnostics(const std::vector<ConfigDiagnostic>& diagnostics);
+    void showMouseSensitivityWarning(const std::string& message);
     void relayoutBanner();
     void relayoutCheatsheet();
     void relayoutConfirmation();

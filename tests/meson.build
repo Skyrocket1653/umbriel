@@ -5,6 +5,8 @@ unit_tests = [
   ['overview-spread-geometry', ['unit/overview_spread_geometry.cpp'], []],
   ['gesture-physics', ['unit/gesture_physics.cpp'], []],
   ['swipe-binding', ['unit/swipe_binding.cpp'], []],
+  ['motion-scale', ['unit/motion_scale.cpp'], []],
+  ['mouse-rules', ['unit/mouse_rules.cpp'], []],
   ['overview-preview-geometry', ['unit/overview_preview_geometry.cpp'], [umbriel_core_dep]],
   ['presented-crop', ['unit/presented_crop.cpp'], []],
   ['scene-node', ['unit/scene_node.cpp'], []],

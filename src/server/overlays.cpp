@@ -28,6 +28,16 @@ namespace umbriel {
 
   void Overlays::showDiagnostics(const std::vector<ConfigDiagnostic>& diagnostics) { m_banner->show(diagnostics); }
 
+  void Overlays::showMouseSensitivityWarning(const std::string& message) {
+    if (m_banner != nullptr && !m_banner->visible()) {
+      m_banner->show(
+          {{.severity = ConfigDiagnostic::Severity::Warning, .message = message, .file = {}}},
+          "Mouse sensitivity warning",
+          "Set sensitivity_warning = false for this mouse in the window rule to hide this alert."
+      );
+    }
+  }
+
   void Overlays::relayoutBanner() {
     if (m_banner != nullptr) {
       m_banner->relayout();
