@@ -4,6 +4,7 @@
 #include "config/effects.h"
 #include "config/keybind_parse.h"
 #include "config/mouse.h"
+#include "config/mouse_activity.h"
 #include "config/value_parse.h"
 #include "config/window_position.h"
 #include "core/animation.h"
@@ -1478,6 +1479,7 @@ namespace umbriel {
         // Wheel scroll multiplier for applications, same shape as the touchpad's; scales both the delta and the
         // value120 notches, since most clients size a wheel step from the notches alone.
         std::optional<Touchpad::ScrollFactor> scrollFactor;
+        MouseActivity activity;
         bool operator==(const Mouse&) const = default;
       } mouse;
 
@@ -1560,6 +1562,7 @@ namespace umbriel {
         std::optional<TapButtonMap> tapButtonMap;
         std::optional<uint32_t> scrollButton;
         std::optional<bool> scrollButtonLock;
+        MouseActivityOverrides activity;
         bool operator==(const Device&) const = default;
       };
 
