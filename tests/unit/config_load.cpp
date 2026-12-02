@@ -3892,6 +3892,23 @@ UMBRIEL_TEST(tabletConfigDefaults) {
   CHECK(!tablet.calibrationMatrix.has_value());
 }
 
+UMBRIEL_TEST(resizeSnapshotHoldDefaultsOnAndCanBeDisabled) {
+  const TempConfig file;
+  ConfigStore& store = umbriel::configStore();
+  store.setRootPath(file.path(), true);
+  CHECK(umbriel::Config{}.animation.windowsResize.holdSnapshot);
+
+  file.write("[animation.windows_resize]\nhold_snapshot = false\n");
+  CHECK(store.reload().success);
+  CHECK(store.config().animation.windowsResize.enabled);
+  CHECK(!store.config().animation.windowsResize.holdSnapshot);
+  CHECK(!containsDiagnostic(store, "hold_snapshot"));
+
+  file.write("[animation.windows_resize]\nhold_snapshot = true\n");
+  CHECK(store.reload().success);
+  CHECK(store.config().animation.windowsResize.holdSnapshot);
+}
+
 UMBRIEL_TEST(animationEffectsResolveIncludedPresetsAcrossAllEventsAndTrackContentChanges) {
   const TempConfigTree tree;
   const std::array sections{"windows_in", "windows_out", "windows_move",  "workspaces", "overview",

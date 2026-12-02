@@ -1084,6 +1084,7 @@ namespace umbriel {
       // The size half of a tiled window's layout change; windows_move keeps the position.
       struct WindowsResize {
         bool enabled = true;
+        bool holdSnapshot = true;
         int durationMs = 250;
         AnimationCurve curve{.easing = Easing::Spring, .spring = {.damping = 1.0, .stiffness = 900.0}};
         bool operator==(const WindowsResize&) const = default;
