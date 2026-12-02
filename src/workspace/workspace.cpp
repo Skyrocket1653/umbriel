@@ -1739,15 +1739,17 @@ namespace umbriel {
                    && (entry.from.width != entry.to.width || entry.from.height != entry.to.height);
              });
     };
+    const bool holdResizedMembers = overviewActive || animation.windowsResize.holdSnapshot;
     const bool wait = animate
-        && (std::ranges::any_of(
-                views,
-                [&](const LayoutMotion::ViewEntry& entry) {
-                  return !entry.view->presentationSuppressed()
-                      && !resizing(entry.view)
-                      && significantResize(entry.from, entry.to);
-                }
-            )
+        && ((holdResizedMembers
+             && std::ranges::any_of(
+                 views,
+                 [&](const LayoutMotion::ViewEntry& entry) {
+                   return !entry.view->presentationSuppressed()
+                       && !resizing(entry.view)
+                       && significantResize(entry.from, entry.to);
+                 }
+             ))
             || std::ranges::any_of(members, [](const Member& member) {
                  const wlr_box drawn = member.view->committedContentBox();
                  const View::ClientSize scheduled = member.view->scheduledSize();
@@ -1871,8 +1873,15 @@ namespace umbriel {
       m_motion.pendingPositionSpeed = positionSpeed;
       m_motion.pendingSizeSpeed = sizeSpeed;
     } else {
+      if (std::exchange(m_motion.waiting, false)) {
+        m_motion.waitStartMsec.reset();
+        // Cleanup follows the held state, even if the snapshot setting changed during the wait.
+        releaseHeldCloseSnapshots();
+        if (!m_motion.frozen.empty()) {
+          resumeHeldOpeners();
+        }
+      }
       m_motion.views = std::move(views);
-      m_motion.waiting = false;
       m_motion.pendingPositionSpeed = 0.0;
       m_motion.pendingSizeSpeed = 0.0;
       startLayoutTimelines(positionSpeed, sizeSpeed);
@@ -1887,7 +1896,10 @@ namespace umbriel {
       const bool resized = significantResize(entry.from, entry.to);
       entry.view->beginLayoutMotion(entry.direction);
       // Snapshot the view as it currently appears before presentTiledBox() updates presentation for the wait.
-      if (wait && resized && !std::ranges::contains(m_motion.frozen, entry.view)) {
+      if (wait
+          && resized
+          && animation.windowsResize.holdSnapshot
+          && !std::ranges::contains(m_motion.frozen, entry.view)) {
         if (const CloseSnapshotId id = entry.view->captureHeldSnapshot(); id != kInvalidCloseSnapshot) {
           trackCloseSnapshot(id, entry.view->presentedBox(), entry.view->sceneTree()->node.parent == m_tiledLayer);
           m_heldCloseSnapshots.push_back(id);
