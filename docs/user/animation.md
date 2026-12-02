@@ -148,6 +148,8 @@ myBounce = { damping = 0.5, stiffness = 200 }
 
 Then set `curve = "myBezier"` or `curve = "myBounce"`.
 
+Set `hold_snapshot = false` under `[animation.windows_resize]` to animate existing desktop tiles immediately using their live buffers while clients redraw. The move and resize timings still apply. New tiles still wait for their first usable frame. The setting defaults to `true` and applies to subsequent layout changes after reload.
+
 ## Custom effects
 
 Every animation event other than `windows_drag` can run a custom program. Define an `animation` preset and select it with `effect`; the event's enabled state, duration, and curve still control its timeline. Umbriel ships `reveal` and `squash`:
