@@ -3,6 +3,7 @@
 #include "config/config_diag.h"
 #include "config/effects.h"
 #include "config/keybind_parse.h"
+#include "config/keycode_remap.h"
 #include "config/mouse.h"
 #include "config/mouse_activity.h"
 #include "config/value_parse.h"
@@ -589,6 +590,7 @@ namespace umbriel {
     std::optional<bool> attachToParent;
     std::optional<bool> confinePointer;
     MouseRuleSet mouse;
+    std::optional<std::vector<KeycodeRemap>> keycodeRemaps;
     // Multiplies touchpad scrolling sent to matching windows, on top of `[input.touchpad] scroll_factor`.
     std::optional<double> touchpadScrollFactor;
     // Whether matching windows may activate client-requested keyboard shortcut inhibition (true by default).
@@ -706,6 +708,7 @@ namespace umbriel {
           && attachToParent == other.attachToParent
           && confinePointer == other.confinePointer
           && mouse == other.mouse
+          && keycodeRemaps == other.keycodeRemaps
           && touchpadScrollFactor == other.touchpadScrollFactor
           && allowShortcutsInhibit == other.allowShortcutsInhibit
           && backgroundRender == other.backgroundRender
@@ -793,6 +796,7 @@ namespace umbriel {
     std::optional<bool> attachToParent;
     std::optional<bool> confinePointer;
     MouseRuleSet mouse;
+    std::vector<KeycodeRemap> keycodeRemaps;
     std::optional<double> touchpadScrollFactor;
     std::optional<bool> allowShortcutsInhibit;
     std::optional<bool> backgroundRender;

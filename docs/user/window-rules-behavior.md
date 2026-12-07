@@ -170,6 +170,22 @@ Invalid or oversized movement logs a warning naming the application's app ID and
 
 This example scales the compositor pointer and accelerated relative input to 80%, unaccelerated raw input to 50%, and application wheel scrolling to 50%. `[input.mouse] sensitivity` still controls device acceleration globally and does not change unaccelerated raw deltas. A later matching rule can reset either multiplier to 1.0 independently.
 
+## Keyboard keycode remaps
+
+Use `keyboard.keycode_remaps` to rewrite the codes delivered to a matching window. This can help games that bind to keycodes rather than the symbols produced by XKB.
+
+```toml
+[[window_rule]]
+match.app_id = '^War Thunder'
+keyboard.keycode_remaps = [
+  { from = "KEY_CAPSLOCK",  to = "KEY_ENTER" },
+  { from = "KEY_BACKSPACE", to = "KEY_CAPSLOCK" },
+  { from = "KEY_ENTER",     to = "KEY_BACKSPACE" },
+]
+```
+
+The supported names are `KEY_CAPSLOCK`, `KEY_ENTER`, `KEY_BACKSPACE`, and `KEY_DELETE`. Other codes can be given as Linux evdev integers. Each event is mapped once. Compositor shortcuts, input-method grabs, XKB layout, and modifier state use the existing input path. Applications that interpret the rewritten codes through XKB can see different text or editing behavior. A later matching rule replaces the whole list, and an empty list disables it. The list is selected on keyboard focus entry, so after a config reload, refocus the game to use the new list.
+
 ## Touchpad scroll speed
 
 ```toml
