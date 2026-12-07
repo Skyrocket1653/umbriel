@@ -500,8 +500,7 @@ namespace umbriel {
         const bool overviewOwnsKeyboard =
             overview != nullptr && overview->active() && seat->keyboard_state.focused_surface == nullptr;
         if (!overviewOwnsKeyboard) {
-          wlr_seat_set_keyboard(seat, m_keyboard);
-          wlr_seat_keyboard_notify_key(seat, event->time_msec, event->keycode, event->state);
+          m_server->keyboards().notifyKey(m_keyboard, *event);
         }
       }
     }

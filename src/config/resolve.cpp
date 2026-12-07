@@ -395,6 +395,9 @@ namespace umbriel {
         resolved.confinePointer = rule.confinePointer;
       }
       resolved.mouse.overlay(rule.mouse);
+      if (rule.keycodeRemaps) {
+        resolved.keycodeRemaps = *rule.keycodeRemaps;
+      }
       if (rule.touchpadScrollFactor) {
         resolved.touchpadScrollFactor = rule.touchpadScrollFactor;
       }

@@ -272,6 +272,7 @@ namespace umbriel {
     // The toplevel view owning `surface` after walking xdg popup parents, or
     // nullptr when the surface is not under a view (layer surfaces, cursors).
     static View* fromSurface(wlr_surface* surface);
+    const std::vector<KeycodeRemap>& keycodeRemaps() { return resolvedRules().keycodeRemaps; }
     // Workspace installs this so a view can report that a fact its workspace's arrangement reads changed (title bar
     // height, pinned state, alone state) without deciding the arrangement itself.
     using PlacementObserver = void (*)(Workspace& workspace);

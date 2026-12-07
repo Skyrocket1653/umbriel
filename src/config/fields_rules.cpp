@@ -328,6 +328,51 @@ namespace umbriel {
           boolean("in_capture", &W::borderInCapture),
           registry::table("chalk", &W::borderChalk, chalkFields()),
       };
+      static const registry::Fields<W> keyboard{
+          registry::custom<W>(
+              "keycode_remaps", registry::KeyDescription("array_of_tables"),
+              [](const toml::node& node, const std::string& path, W& rule, registry::ReadContext&) {
+                const auto* entries = node.as_array();
+                if (entries == nullptr) {
+                  warnAt(node.source(), "ignoring {} (expected an array of key remaps)", path);
+                  return;
+                }
+                std::vector<KeycodeRemap> remaps;
+                const auto readCode = [](const toml::node* value) -> uint32_t {
+                  if (value == nullptr) {
+                    return KEY_RESERVED;
+                  }
+                  if (const auto name = value->value<std::string_view>()) {
+                    return namedRemapKeycode(*name);
+                  }
+                  const auto code = value->value_exact<int64_t>().value_or(0);
+                  return code > KEY_RESERVED && code <= KEY_MAX ? static_cast<uint32_t>(code) : KEY_RESERVED;
+                };
+                for (const auto& entry : *entries) {
+                  const auto* table = entry.as_table();
+                  const auto from = table != nullptr ? readCode(table->get("from")) : KEY_RESERVED;
+                  const auto to = table != nullptr ? readCode(table->get("to")) : KEY_RESERVED;
+                  if (table == nullptr || from == KEY_RESERVED || to == KEY_RESERVED || table->size() != 2
+                      || std::ranges::find(remaps, from, &KeycodeRemap::from) != remaps.end()) {
+                    warnAt(entry.source(), "ignoring {} (invalid keycodes, fields, or duplicate source)", path);
+                    return;
+                  }
+                  remaps.push_back({.from = from, .to = to});
+                }
+                rule.keycodeRemaps = std::move(remaps);
+              },
+              [](const W& rule) -> nlohmann::json {
+                if (!rule.keycodeRemaps) {
+                  return nullptr;
+                }
+                auto result = nlohmann::json::array();
+                for (const auto& remap : *rule.keycodeRemaps) {
+                  result.push_back({{"from", remap.from}, {"to", remap.to}});
+                }
+                return result;
+              }
+          ),
+      };
       static const registry::Fields<W> xwayland{
           boolean("preserve_focus", &W::xwaylandPreserveFocus),
           boolean("restore_pointer", &W::xwaylandRestorePointer),
@@ -338,6 +383,7 @@ namespace umbriel {
               [](const toml::node& node, W&, registry::ReadContext&) { return rejectUnlessDeclared(match, node); }
           ),
           registry::table("mouse", &W::mouse, mouseRuleFields()),
+          registry::table<W>("keyboard", self, keyboard),
           registry::table<W>("border", self, border),
           registry::table<W>("xwayland", self, xwayland),
           boolean("default_floating", &W::defaultFloating),

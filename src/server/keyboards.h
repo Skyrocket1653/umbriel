@@ -1,5 +1,6 @@
 #pragma once
 
+#include "config/keycode_remap.h"
 #include "input/keyboard_layout.h"
 #include "input/surface_layouts.h"
 
@@ -13,6 +14,7 @@
 
 struct wlr_input_device;
 struct wlr_keyboard;
+struct wlr_keyboard_key_event;
 struct wlr_surface;
 struct xkb_keymap;
 
@@ -60,6 +62,7 @@ namespace umbriel {
     enum class Grab : uint8_t { Respect, Bypass };
     void notifyEnter(wlr_surface* surface, Grab grab = Grab::Respect);
     void notifyClearFocus();
+    void notifyKey(wlr_keyboard* keyboard, const wlr_keyboard_key_event& event);
     // Drop every keyboard's consumed-press bookkeeping, for transitions that
     // eat the matching releases.
     void forgetConsumedKeycodes();
@@ -82,6 +85,15 @@ namespace umbriel {
     // Restore a remembered named layout through a compatible physical keyboard.
     bool setLayout(std::string_view layout);
     void notifyLayoutIpc();
+
+    struct DeliveredKey {
+      wlr_keyboard* keyboard;
+      uint32_t source;
+      uint32_t target;
+    };
+    wlr_surface* m_remapSurface = nullptr;
+    std::vector<KeycodeRemap> m_keycodeRemaps;
+    std::vector<DeliveredKey> m_deliveredKeys;
 
     Server& m_server;
     std::vector<std::unique_ptr<Keyboard>> m_keyboards;
