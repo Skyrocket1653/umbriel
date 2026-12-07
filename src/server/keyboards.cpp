@@ -2,6 +2,7 @@
 
 #include "config/config.h"
 #include "input/cursor.h"
+#include "input/event_time.h"
 #include "view/view.h"
 #include "core/log.h"
 #include "input/eis.h"
@@ -248,23 +249,69 @@ namespace umbriel {
         break;
       }
     }
-    if (consumed == nullptr || consumed->empty()) {
-      enter(surface, keyboard->keycodes, keyboard->num_keycodes, &keyboard->modifiers);
-      if (leavesXwayland) {
-        m_server.xwayland()->scheduleFocusClear();
-      }
-      return;
-    }
+    const bool changingFocus = surface != seat->keyboard_state.focused_surface;
+    View* target = surface != nullptr ? View::fromSurface(wlr_surface_get_root_surface(surface)) : nullptr;
+    auto remaps = changingFocus && target != nullptr
+        ? target->keycodeRemaps() : std::vector<KeycodeRemap>{};
     std::array<uint32_t, WLR_KEYBOARD_KEYS_CAP> forwarded{};
+    std::vector<DeliveredKey> delivered;
     size_t count = 0;
     for (size_t i = 0; i < keyboard->num_keycodes; ++i) {
-      if (!consumed->contains(keyboard->keycodes[i])) {
-        forwarded[count++] = keyboard->keycodes[i];
+      const uint32_t source = keyboard->keycodes[i];
+      if (consumed != nullptr && consumed->contains(source)) {
+        continue;
       }
+      const uint32_t code = remapKeycode(remaps, source);
+      if (!remaps.empty()) {
+        delivered.push_back({keyboard, source, code});
+        if (std::ranges::contains(std::span(forwarded).first(count), code)) {
+          continue;
+        }
+      }
+      forwarded[count++] = code;
     }
     enter(surface, forwarded.data(), count, &keyboard->modifiers);
+    if (changingFocus && seat->keyboard_state.focused_surface == surface) {
+      m_remapSurface = remaps.empty() ? nullptr : surface;
+      m_keycodeRemaps = std::move(remaps);
+      m_deliveredKeys = std::move(delivered);
+    }
     if (leavesXwayland) {
       m_server.xwayland()->scheduleFocusClear();
+    }
+  }
+
+  void Keyboards::notifyKey(wlr_keyboard* keyboard, const wlr_keyboard_key_event& event) {
+    wlr_seat* seat = m_server.seat()->wlr();
+    wlr_seat_set_keyboard(seat, keyboard);
+    if (m_remapSurface != seat->keyboard_state.focused_surface) {
+      m_remapSurface = nullptr;
+      m_keycodeRemaps.clear();
+      m_deliveredKeys.clear();
+    }
+    if (m_remapSurface == nullptr) {
+      wlr_seat_keyboard_notify_key(seat, event.time_msec, event.keycode, event.state);
+      return;
+    }
+    const auto source = std::ranges::find_if(m_deliveredKeys, [&](const DeliveredKey& key) {
+      return key.keyboard == keyboard && key.source == event.keycode;
+    });
+    if (event.state == WL_KEYBOARD_KEY_STATE_PRESSED) {
+      if (source != m_deliveredKeys.end()) {
+        return;
+      }
+      const uint32_t code = remapKeycode(m_keycodeRemaps, event.keycode);
+      const bool alreadyDown = std::ranges::contains(m_deliveredKeys, code, &DeliveredKey::target);
+      m_deliveredKeys.push_back({keyboard, event.keycode, code});
+      if (!alreadyDown) {
+        wlr_seat_keyboard_notify_key(seat, event.time_msec, code, event.state);
+      }
+    } else if (source != m_deliveredKeys.end()) {
+      const uint32_t code = source->target;
+      m_deliveredKeys.erase(source);
+      if (!std::ranges::contains(m_deliveredKeys, code, &DeliveredKey::target)) {
+        wlr_seat_keyboard_notify_key(seat, event.time_msec, code, event.state);
+      }
     }
   }
 
@@ -285,6 +332,11 @@ namespace umbriel {
       }
     }
     wlr_seat_keyboard_notify_clear_focus(seat);
+    if (seat->keyboard_state.focused_surface == nullptr) {
+      m_remapSurface = nullptr;
+      m_keycodeRemaps.clear();
+      m_deliveredKeys.clear();
+    }
   }
 
   void Keyboards::rememberInputSource(Keyboard& keyboard) {
@@ -309,6 +361,18 @@ namespace umbriel {
       m_server.inputCapture()->removeKeyboard(keyboard->wlr());
     }
     wlr_seat* seat = m_server.seat()->wlr();
+    for (;;) {
+      const auto key = std::ranges::find(m_deliveredKeys, keyboard->wlr(), &DeliveredKey::keyboard);
+      if (key == m_deliveredKeys.end()) {
+        break;
+      }
+      const uint32_t code = key->target;
+      m_deliveredKeys.erase(key);
+      if (m_remapSurface != nullptr && seat->keyboard_state.focused_surface == m_remapSurface
+          && !std::ranges::contains(m_deliveredKeys, code, &DeliveredKey::target)) {
+        wlr_seat_keyboard_notify_key(seat, monotonicMsec(), code, WL_KEYBOARD_KEY_STATE_RELEASED);
+      }
+    }
     const bool seatKeyboardRemoved = wlr_seat_get_keyboard(seat) == keyboard->wlr();
     const bool sourceRemoved = m_layoutSource == keyboard;
     if (m_inputSource == keyboard) {
