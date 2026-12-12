@@ -718,3 +718,23 @@ UMBRIEL_TEST(liveUniformsRejectInvalidMessages) {
 }
 
 int main() { return RUN_TESTS(); }
+
+UMBRIEL_TEST(cursorWarpModeRoundTripsThroughActionRequests) {
+  umbriel::Keybind bind;
+  CHECK(umbriel::parseAction("window-focus example --warp last", bind));
+  const auto request = umbriel::actionRequest(bind);
+  CHECK_EQ(request.at("warp").get<std::string>(), std::string("last"));
+  std::string error;
+  const auto decoded = umbriel::actionFromRequest(request, error);
+  CHECK(decoded.has_value());
+  CHECK_EQ(decoded->cursorWarp, umbriel::CursorWarp::Last);
+  CHECK_EQ(umbriel::payloadIf<umbriel::WindowIdArg>(*decoded)->id, std::string("example"));
+  auto invalid = request;
+  invalid["warp"] = "invalid";
+  CHECK(!umbriel::actionFromRequest(invalid, error));
+  invalid["warp"] = 1;
+  CHECK(!umbriel::actionFromRequest(invalid, error));
+  invalid["action"] = "window-close";
+  invalid["warp"] = "last";
+  CHECK(!umbriel::actionFromRequest(invalid, error));
+}

@@ -251,8 +251,9 @@ namespace umbriel {
     Keybind bind;
     if (!parseActionWords(words, bind)) {
       std::println(
-          stderr, "error: invalid arguments for {}; usage: {}{}{}", spec->name, spec->name,
-          spec->param.empty() ? "" : " ", spec->param
+          stderr, "error: invalid arguments for {}; usage: {}{}{}{}", spec->name, spec->name,
+          spec->param.empty() ? "" : " ", spec->param,
+          supportsCursorWarp(spec->action) ? " [--warp <none|center|last>]" : ""
       );
       return EXIT_FAILURE;
     }

@@ -32,6 +32,19 @@ Effect `set` and `cycle` take the preset or pool name as a word and the target a
 
 Named `set` and successful `cycle` create a runtime override and clear suppression. `set off` and `toggle` suppress without forgetting the selected member; `reset` clears the override, suppression, and history, then resolves configuration. An unnamed cycle needs an underlying pool; an empty pool cannot cycle. See [Effects](effects.md) for selection and owner lifetimes.
 
+### Cursor warp on focus actions
+
+Window and column focus actions, workspace switching, and output focus actions accept a trailing `--warp <none|center|last>` argument. It overrides the usual focus-warp behavior for that invocation. `last` restores the last pointer position inside a Wayland window, relative to its current position, clamped to its visible area. It falls back to the visible center if there is no saved position. Xwayland uses the existing warp behavior. `center` explicitly selects the center and `none` disables the action's warp. Ordinary pointer clicks never use the new option.
+
+```toml
+[keybinds]
+"Mod+Left" = "window-focus-left --warp last"
+"Mod+Right" = "window-focus-right --warp center"
+"Mod+Down" = "workspace-next --warp last"
+```
+
+The same arguments work in scripts, for example `umbriel msg window-focus <window-id> --warp last`. The typed IPC action request accepts a string field named `warp`. A saved position lasts for the lifetime of the mapped window. Physical pointer motion and clicks update it; compositor warps do not. Last-position warps respect active pointer constraints and grabs.
+
 ## Apps
 
 | Action                    | Effect                                          |
