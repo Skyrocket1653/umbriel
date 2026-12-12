@@ -375,6 +375,74 @@ namespace umbriel {
       EffectScreenArg, EffectCursorArg, SdrWhiteArg, WindowMoveToArg, WindowMoveByArg, WindowRegionArg,
       WorkspaceMoveToOutputArg, WorkspaceReturnHomeArg>;
 
+  enum class CursorWarp { Default, None, Center, Last };
+
+  constexpr bool supportsCursorWarp(KeybindAction action) {
+    using A = KeybindAction;
+    switch (action) {
+    case A::WindowFocusId:
+    case A::WindowFocusWarpId:
+    case A::WindowFocusLeft:
+    case A::WindowFocusRight:
+    case A::WindowFocusUp:
+    case A::WindowFocusDown:
+    case A::WindowFocusNext:
+    case A::WindowFocusPrevious:
+    case A::WindowFocusLast:
+    case A::WindowFocusSwitchFloating:
+    case A::WindowFocusOrOutputLeft:
+    case A::WindowFocusOrOutputRight:
+    case A::WindowFocusOrOutputUp:
+    case A::WindowFocusOrOutputDown:
+    case A::WindowFocusOrWorkspaceUp:
+    case A::WindowFocusOrWorkspaceDown:
+    case A::ColumnFocusFirst:
+    case A::ColumnFocusLast:
+    case A::ColumnFocusTab:
+    case A::ColumnFocusTabNext:
+    case A::ColumnFocusTabPrevious:
+    case A::WorkspaceFocusLast:
+    case A::WorkspaceSwitch:
+    case A::WorkspaceNext:
+    case A::WorkspacePrevious:
+    case A::OutputFocusLeft:
+    case A::OutputFocusRight:
+    case A::OutputFocusUp:
+    case A::OutputFocusDown:
+    case A::OutputFocusNext:
+    case A::OutputFocusPrevious:
+      return true;
+    default:
+      return false;
+    }
+  }
+
+  constexpr std::optional<CursorWarp> cursorWarpNamed(std::string_view name) {
+    if (name == "none") {
+      return CursorWarp::None;
+    }
+    if (name == "center") {
+      return CursorWarp::Center;
+    }
+    if (name == "last") {
+      return CursorWarp::Last;
+    }
+    return std::nullopt;
+  }
+
+  constexpr std::string_view cursorWarpName(CursorWarp mode) {
+    switch (mode) {
+    case CursorWarp::None:
+      return "none";
+    case CursorWarp::Center:
+      return "center";
+    case CursorWarp::Last:
+      return "last";
+    default:
+      return {};
+    }
+  }
+
   struct Keybind {
     // What triggers the bind.
     std::string submap;
@@ -393,6 +461,7 @@ namespace umbriel {
     // What it does.
     KeybindAction action = KeybindAction::None;
     KeybindPayload payload;
+    CursorWarp cursorWarp = CursorWarp::Default;
     // Optional layer transition after the primary action is dispatched.
     std::optional<SubmapArg> submapAfter;
 

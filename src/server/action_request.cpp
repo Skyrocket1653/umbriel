@@ -41,10 +41,13 @@ namespace umbriel {
     public:
       Fields(const nlohmann::json& request, std::string& error) : m_request(request), m_error(error) {}
 
-      // Every field other than cmd and action must be one the action's argument kind declares.
+      // The optional warp field is validated by actionFromRequest before reading the action payload.
       bool only(std::initializer_list<std::string_view> allowed) {
         for (const auto& [key, value] : m_request.items()) {
-          if (key != kCmdField && key != kActionField && std::ranges::find(allowed, key) == allowed.end()) {
+          if (key != kCmdField
+              && key != kActionField
+              && key != "warp"
+              && std::ranges::find(allowed, key) == allowed.end()) {
             return fail(std::format("unknown field \"{}\"", key));
           }
         }
@@ -498,6 +501,15 @@ namespace umbriel {
       return std::nullopt;
     }
     std::string detail;
+    CursorWarp warp = CursorWarp::Default;
+    if (const auto field = request.find("warp"); field != request.end()) {
+      const auto mode = field->is_string() ? cursorWarpNamed(field->get_ref<const std::string&>()) : std::nullopt;
+      if (!supportsCursorWarp(spec->action) || !mode) {
+        error = "invalid warp mode for " + actionName + " (expected none, center or last on a focus action)";
+        return std::nullopt;
+      }
+      warp = *mode;
+    }
     Fields fields(request, detail);
     auto payload = payloadFor(*spec, fields);
     if (!payload) {
@@ -507,6 +519,7 @@ namespace umbriel {
     Keybind bind;
     bind.action = spec->action;
     bind.payload = std::move(*payload);
+    bind.cursorWarp = warp;
     return bind;
   }
 
@@ -518,6 +531,9 @@ namespace umbriel {
       return request;
     }
     request[kActionField] = spec->name;
+    if (bind.cursorWarp != CursorWarp::Default) {
+      request["warp"] = cursorWarpName(bind.cursorWarp);
+    }
     std::visit(
         [&](const auto& arg) {
           using Arg = std::decay_t<decltype(arg)>;

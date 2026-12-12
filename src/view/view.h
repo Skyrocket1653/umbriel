@@ -1122,6 +1122,8 @@ namespace umbriel {
       bool prepared = false;
     };
     std::optional<XwaylandPointerResume> m_xwaylandPointerResume;
+    // Last physical pointer position in this Wayland window, in logical window-relative coordinates.
+    std::optional<std::array<double, 2>> m_lastPointerPosition;
     double m_xScale = 1.0;
     // The size the compositor wants an X11 window at (0 = the client's own), the counterpart of xdg's scheduled size.
     ClientSize m_xScheduled;

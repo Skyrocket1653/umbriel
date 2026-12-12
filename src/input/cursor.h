@@ -231,7 +231,7 @@ namespace umbriel {
     void warpToPreservingFocus(double lx, double ly);
     // Warp to the visible logical center of a view after flushing any pending tiled arrangement. The explicit focus
     // choice is preserved while the cursor crosses other surfaces on its way there.
-    bool warpToView(View& view);
+    bool warpToView(View& view, bool lastPosition = false);
     // Where a view rests once pending arrangement settles, in layout coordinates.
     wlr_box viewTargetBox(View& view);
     // A layout-mode reload can replace the layout that owns a tiled resize.
@@ -354,7 +354,10 @@ namespace umbriel {
     void handleTabletToolButton(void* data);
 
     void warpTo(double lx, double ly, bool allowFocusChange);
-    void processMotion(uint32_t timeMsec, double oldX, double oldY, bool allowFocusChange = true);
+    void rememberPointerPosition(View* view);
+    void processMotion(
+        uint32_t timeMsec, double oldX, double oldY, bool allowFocusChange = true, bool physicalMotion = false
+    );
     void processButton(const void* source, uint32_t timeMsec, uint32_t button, wl_pointer_button_state state);
     void dispatchButton(const void* source, uint32_t timeMsec, uint32_t button, wl_pointer_button_state state);
     // Button stages of dispatchButton, in order. A bool stage returns true when it handled the event and dispatch

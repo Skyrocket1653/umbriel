@@ -1148,12 +1148,26 @@ namespace umbriel {
     if (spec == nullptr) {
       return false;
     }
-    auto payload = parseActionPayload(*spec, words.subspan(1));
+    CursorWarp warp = CursorWarp::Default;
+    auto args = words.subspan(1);
+    if (supportsCursorWarp(spec->action) && args.size() >= 2 && args[args.size() - 2] == "--warp") {
+      const auto mode = cursorWarpNamed(args.back());
+      if (!mode) {
+        return false;
+      }
+      warp = *mode;
+      args = args.first(args.size() - 2);
+    }
+    if (supportsCursorWarp(spec->action) && std::ranges::contains(args, "--warp")) {
+      return false;
+    }
+    auto payload = parseActionPayload(*spec, args);
     if (!payload) {
       return false;
     }
     output.action = spec->action;
     output.payload = std::move(*payload);
+    output.cursorWarp = warp;
     return true;
   }
 

@@ -191,6 +191,7 @@ namespace {
     std::println(
         "Arguments follow the action as separate words; `spawn` runs the remaining words as one shell command."
     );
+    std::println("Window, column, workspace and output focus actions accept a trailing --warp <none|center|last>.");
     std::println("Available actions, grouped as the cheatsheet groups them:");
     for (const umbriel::Group group : umbriel::fixedGroupOrder()) {
       std::vector<std::string> names;

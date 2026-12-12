@@ -492,6 +492,9 @@ namespace umbriel {
   ) {
     // Pointer focus must match the surface under the cursor before the button
     // event so wl_data_device drag serial validation succeeds.
+    if (surface != nullptr && layer == nullptr) {
+      rememberPointerPosition(view);
+    }
     wlr_seat* seat = m_server->seat()->wlr();
     View* previous = View::fromSurface(seat->keyboard_state.focused_surface);
     const bool outgoingCompatibility =

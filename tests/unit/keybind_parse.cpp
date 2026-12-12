@@ -1567,3 +1567,22 @@ UMBRIEL_TEST(workspaceOutputTargetsReuseWorkspaceSelectors) {
 }
 
 int main() { return RUN_TESTS(); }
+
+UMBRIEL_TEST(focusActionsAcceptExplicitCursorWarp) {
+  using umbriel::CursorWarp;
+  Keybind bind;
+  CHECK(parseAction("window-focus-left --warp last", bind));
+  CHECK_EQ(bind.action, KeybindAction::WindowFocusLeft);
+  CHECK_EQ(bind.cursorWarp, CursorWarp::Last);
+  CHECK(parseAction("window-focus example --warp center", bind));
+  CHECK_EQ(bind.cursorWarp, CursorWarp::Center);
+  CHECK_EQ(umbriel::payloadIf<umbriel::WindowIdArg>(bind)->id, std::string("example"));
+  CHECK(parseAction("workspace-switch --index 2 --warp none", bind));
+  CHECK_EQ(bind.cursorWarp, CursorWarp::None);
+  CHECK(parseAction("workspace-next", bind));
+  CHECK_EQ(bind.cursorWarp, CursorWarp::Default);
+  CHECK(!parseAction("window-focus --warp", bind));
+  CHECK(!parseAction("window-focus-left --warp invalid", bind));
+  CHECK(!parseAction("window-focus-left --warp last --warp center", bind));
+  CHECK(!parseAction("window-close --warp last", bind));
+}

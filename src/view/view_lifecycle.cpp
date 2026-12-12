@@ -836,6 +836,7 @@ namespace umbriel {
     m_focusDim.snap(1.0);
     syncFocusShade();
     m_xwaylandPointerResume.reset();
+    m_lastPointerPosition.reset();
     if (m_chalkBorder) {
       m_chalkBorder->configure({}, false);
     }

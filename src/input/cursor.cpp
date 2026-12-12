@@ -813,7 +813,7 @@ namespace umbriel {
     }
   } // namespace
 
-  bool Cursor::warpToView(View& view) {
+  bool Cursor::warpToView(View& view, bool lastPosition) {
     if (syncRestoredXwaylandPointer()) {
       return true;
     }
@@ -822,6 +822,27 @@ namespace umbriel {
       return false;
     }
     const wlr_box visible = visibleWarpBox(m_server->outputLayout(), view, target);
+    if (lastPosition && !view.xwayland()) {
+      // Do not override a client's active pointer constraint or drag.
+      if (m_activeConstraint != nullptr
+          || !isPassthrough()
+          || m_server->seat()->wlr()->pointer_state.button_count > 0
+          || m_server->seat()->wlr()->drag != nullptr) {
+        return false;
+      }
+    }
+    if (lastPosition && !view.xwayland() && view.m_lastPointerPosition) {
+      const auto& position = *view.m_lastPointerPosition;
+      wlr_box intersection{};
+      if (wlr_box_intersection(&intersection, &visible, &target)) {
+        const auto x =
+            std::clamp(target.x + position[0], double(intersection.x), intersection.x + intersection.width - 0.5);
+        const auto y =
+            std::clamp(target.y + position[1], double(intersection.y), intersection.y + intersection.height - 0.5);
+        warpToPreservingFocus(x, y);
+        return true;
+      }
+    }
     warpToPreservingFocus(visible.x + visible.width / 2.0, visible.y + visible.height / 2.0);
     return true;
   }
@@ -1124,7 +1145,7 @@ namespace umbriel {
     const double oldX = m_cursor->x;
     const double oldY = m_cursor->y;
     wlr_cursor_move(m_cursor, &event->pointer->base, dx, dy);
-    processMotion(event->time_msec, oldX, oldY);
+    processMotion(event->time_msec, oldX, oldY, true, m_server->physicalInputDevice(&event->pointer->base));
   }
 
   void Cursor::handleMotionAbsolute(void* data) {
@@ -1168,7 +1189,7 @@ namespace umbriel {
     confineRuleDelta(&dx, &dy);
     promotePendingModRightResize(m_cursor->x + dx, m_cursor->y + dy);
     wlr_cursor_move(m_cursor, &event->pointer->base, dx, dy);
-    processMotion(event->time_msec, oldX, oldY);
+    processMotion(event->time_msec, oldX, oldY, true, m_server->physicalInputDevice(&event->pointer->base));
   }
 
   void Cursor::handleButton(void* data) {
@@ -1411,7 +1432,17 @@ namespace umbriel {
     wlr_seat_pointer_notify_frame(m_server->seat()->wlr());
   }
 
-  void Cursor::processMotion(uint32_t timeMsec, double oldX, double oldY, bool allowFocusChange) {
+  void Cursor::rememberPointerPosition(View* view) {
+    if (view == nullptr || !view->mapped() || view->xwayland()) {
+      return;
+    }
+    const wlr_box& box = view->presentedBox();
+    if (wlr_box_contains_point(&box, m_cursor->x, m_cursor->y)) {
+      view->m_lastPointerPosition = std::array{m_cursor->x - box.x, m_cursor->y - box.y};
+    }
+  }
+
+  void Cursor::processMotion(uint32_t timeMsec, double oldX, double oldY, bool allowFocusChange, bool physicalMotion) {
     updateHotCorner();
     forwardEffectPointer();
     if (const wlr_drag* drag = m_server->seat()->wlr()->drag; drag != nullptr && drag->dropped) {
@@ -1522,6 +1553,9 @@ namespace umbriel {
       if (pointerInputAllowed(seat->pointer_state.focused_surface)) {
         wlr_seat_pointer_notify_motion(seat, timeMsec, sx, sy);
       }
+      if (physicalMotion) {
+        rememberPointerPosition(View::fromSurface(wlr_surface_get_root_surface(seat->pointer_state.focused_surface)));
+      }
       updateConstraintForSurface(seat->pointer_state.focused_surface);
       return;
     }
@@ -1533,6 +1567,9 @@ namespace umbriel {
     LayerSurface* layer = nullptr;
     View* view = m_server->viewAt(m_cursor->x, m_cursor->y, &surface, &sx, &sy, &layer);
 
+    if (physicalMotion && surface != nullptr && layer == nullptr) {
+      rememberPointerPosition(view);
+    }
     m_server->notePointerHover(view);
     if (allowFocusChange
         && config().input.focus.followsMouseEnabled()
