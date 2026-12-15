@@ -548,36 +548,7 @@ namespace umbriel {
         style != BorderStyle::Off && (inset ? insetWidth > 0 : decorated && innerWidth + outerWidth > 0);
     wlr_scene_node_set_enabled(&card.border->node, borderVisible);
     const bool chalk = borderVisible && style == BorderStyle::Chalk;
-    if (chalk || card.chalkBorder) {
-      const bool created = !card.chalkBorder;
-      if (created) {
-        card.chalkBorder = std::make_unique<ChalkBorder>(wl_display_get_event_loop(m_server->display()), [this, &card] {
-          const Output* output = card.owner != nullptr ? cardOutput(card) : nullptr;
-          if (card.border == nullptr || output == nullptr) {
-            return false;
-          }
-          const wlr_box outputBox = output->layoutBox();
-          if (!wlr_scene_node_visible_in_box(&card.border->node, &outputBox)) {
-            return false;
-          }
-          wlr_scene_border_damage(card.border);
-          return true;
-        });
-      }
-      auto settings = config().appearance.border.chalk;
-      settings.overlay(rule.borderChalk);
-      const bool changed = card.chalkBorder->configure(std::move(settings), chalk);
-      if (created && view->m_chalkBorder) {
-        card.chalkBorder->inheritPhase(*view->m_chalkBorder);
-      }
-      card.chalkBorder->setOpacity(presentedOpacity);
-      wlr_scene_border_set_pattern(
-          card.border, chalk ? ChalkBorder::draw : nullptr, chalk ? card.chalkBorder.get() : nullptr
-      );
-      if (changed && chalk) {
-        wlr_scene_border_damage(card.border);
-      }
-    }
+    updatePreviewBorderPattern(card, *view, *card.border, card.chalkBorder, chalk, presentedOpacity);
     int opaqueBorderWidth = 0;
     if (borderVisible) {
       if (inset) {
@@ -687,6 +658,9 @@ namespace umbriel {
       // A destroyed role emits no commit, so `mapped` catches it before the next walk does.
       if (!entry->inTree || !surface->mapped || surface->current.width <= 0 || surface->current.height <= 0) {
         wlr_scene_node_set_enabled(&entry->buffer->node, false);
+        if (entry->dialogBorder != nullptr) {
+          wlr_scene_node_set_enabled(&entry->dialogBorder->node, false);
+        }
         continue;
       }
       const float surfaceOpacity =
@@ -712,6 +686,9 @@ namespace umbriel {
         wlr_scene_buffer_set_dest_size(entry->buffer, sub.width, sub.height);
         applySurfaceShape(entry->buffer, surface, shape);
         roundToCardBox(entry->buffer);
+        if (entry->view != view && surface == entry->view->rootSurface()) {
+          layoutDialogBorder(*entry, sub.x - card.box.x, sub.y - card.box.y, fx, fy, z, cardOpacity);
+        }
         continue;
       }
       // Root surface: crop to the committed content box so CSD shadow padding never leaks into the thumbnail, then
@@ -761,6 +738,110 @@ namespace umbriel {
         card.surfaceTree, card.shade, contentW, contentH, surfaceCorners, hasRootBuffer ? dim * presentedOpacity : 0.0F
     );
     layoutCardControls(card, metrics, scaledRadius, titleBarH);
+  }
+
+  void Overview::updatePreviewBorderPattern(
+      const Card& card, View& view, wlr_scene_border& border, std::unique_ptr<ChalkBorder>& pattern, bool chalk,
+      float opacity
+  ) {
+    if (!chalk && !pattern) {
+      return;
+    }
+    const bool created = !pattern;
+    if (created) {
+      pattern = std::make_unique<ChalkBorder>(wl_display_get_event_loop(m_server->display()), [this, &card, &border] {
+        const Output* output = card.owner != nullptr ? cardOutput(card) : nullptr;
+        if (output == nullptr) {
+          return false;
+        }
+        const wlr_box outputBox = output->layoutBox();
+        if (!wlr_scene_node_visible_in_box(&border.node, &outputBox)) {
+          return false;
+        }
+        wlr_scene_border_damage(&border);
+        return true;
+      });
+    }
+    auto settings = config().appearance.border.chalk;
+    settings.overlay(view.resolvedRules().borderChalk);
+    const bool changed = pattern->configure(std::move(settings), chalk);
+    if (created && view.m_chalkBorder) {
+      pattern->inheritPhase(*view.m_chalkBorder);
+    }
+    pattern->setOpacity(opacity);
+    wlr_scene_border_set_pattern(&border, chalk ? ChalkBorder::draw : nullptr, chalk ? pattern.get() : nullptr);
+    if (changed && chalk) {
+      wlr_scene_border_damage(&border);
+    }
+  }
+
+  void Overview::layoutDialogBorder(
+      CardSurface& entry, int rootX, int rootY, double sx, double sy, double zoom, float alpha
+  ) {
+    View& dialog = *entry.view;
+    const auto* inset = dialog.m_insetBorder;
+    const bool inside = inset != nullptr && inset->node.enabled;
+    const auto* source = inside ? inset : dialog.m_decoration.borderNode();
+    if (source == nullptr || !source->node.enabled || (!inside && !dialog.decorated())
+        || source->inner_width + source->outer_width == 0) {
+      if (entry.dialogBorder != nullptr) {
+        wlr_scene_node_set_enabled(&entry.dialogBorder->node, false);
+      }
+      return;
+    }
+    const wlr_box content = dialog.committedContentBox();
+    const int x = rootX + static_cast<int>(std::lround(content.x * sx));
+    const int y = rootY + static_cast<int>(std::lround(content.y * sy));
+    const int width = std::max(1, static_cast<int>(std::lround(content.width * sx)));
+    const int height = std::max(1, static_cast<int>(std::lround(content.height * sy)));
+    const auto scaledWidth = [zoom](int width) {
+      return width > 0 ? std::max(1, static_cast<int>(std::lround(width * zoom))) : 0;
+    };
+    const int innerWidth = inside ? std::min(scaledWidth(source->inner_width), (std::min(width, height) - 1) / 2)
+                                  : scaledWidth(source->inner_width);
+    const int outerWidth = scaledWidth(source->outer_width);
+    if (entry.dialogBorder == nullptr) {
+      entry.dialogBorder = wlr_scene_border_create(entry.card->surfaceTree, source->inner_color, source->outer_color);
+      if (entry.dialogBorder == nullptr) {
+        return;
+      }
+      (void)umbrielfx_scene_node_share_capture_policy(&entry.dialogBorder->node, &dialog.sceneTree()->node);
+    }
+    auto& border = *entry.dialogBorder;
+    const int radius = static_cast<int>(std::lround(dialog.decorationCornerRadius() * zoom));
+    if (inside) {
+      const auto corners = corner_radii_all(radius);
+      wlr_scene_border_set_geometry(
+          &border, width, height, innerWidth, 0,
+          {.area = {innerWidth, innerWidth, width - 2 * innerWidth, height - 2 * innerWidth},
+           .corners = corner_radii_all(std::max(0, radius - innerWidth)), .inside = false},
+          corners, corners
+      );
+      wlr_scene_node_set_position(&border.node, x, y);
+    } else {
+      BorderRing ring = makeBorderRing(width, height, radius, innerWidth, outerWidth);
+      ring.box.x += x;
+      ring.box.y += y;
+      applyBorderGeometry(&border, ring, innerWidth, outerWidth);
+    }
+    float inner[4];
+    float outer[4];
+    std::ranges::transform(source->inner_color, inner, [alpha](float value) { return value * alpha; });
+    std::ranges::transform(source->outer_color, outer, [alpha](float value) { return value * alpha; });
+    wlr_scene_border_set_colors(&border, inner, outer);
+    wlr_scene_node_set_enabled(&border.node, innerWidth + outerWidth > 0);
+    updatePreviewBorderPattern(
+        *entry.card, dialog, border, entry.dialogChalkBorder, source->draw_pattern != nullptr,
+        dialog.presentedOpacity() * alpha
+    );
+    // Keep the frame above the dialog's own surfaces and below any dialog stacked over it.
+    const auto surfaces = entry.card->surfaces | std::views::reverse;
+    const auto top = std::ranges::find_if(
+        surfaces, [&dialog](const auto& candidate) { return candidate->view == &dialog && candidate->buffer != nullptr; }
+    );
+    if (top != surfaces.end()) {
+      wlr_scene_node_place_above(&border.node, &(*top)->buffer->node);
+    }
   }
 
   void Overview::layoutCardControls(Card& card, const PreviewMetrics& metrics, int radius, int titleBarHeight) {

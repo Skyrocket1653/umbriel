@@ -185,6 +185,12 @@ namespace umbriel {
 
   // -: card surfaces
 
+  Overview::CardSurface::~CardSurface() {
+    if (dialogBorder != nullptr) {
+      wlr_scene_node_destroy(&dialogBorder->node);
+    }
+  }
+
   void Overview::syncCardBuffer(CardSurface& entry) {
     wlr_surface* surface = entry.surface;
     if (surface == nullptr || entry.mirror == nullptr || entry.buffer == nullptr) {
