@@ -307,6 +307,9 @@ numlock_toggle = true
 # "Mod+Shift+O" = { action = "overview-toggle spread", repeat = false }
 
 # Workspaces
+# Insert and focus an empty workspace on a dynamic output.
+"Mod+Ctrl+Up" = { action = "workspace-insert-above", repeat = false }
+"Mod+Ctrl+Down" = { action = "workspace-insert-below", repeat = false }
 # Default binds use positional `--index` slots on the current output (for dynamic workspaces).
 # For global named workspaces (e.g. `workspaces = ["1", "2"]` or `[[workspace]]`), drop `--index`:
 #   "Mod+1" = "workspace-switch 1"            # jump to named workspace "1" on whichever output holds it

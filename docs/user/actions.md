@@ -244,6 +244,8 @@ Names, `--index` positions, `--create`, and `--pull` are described in [Workspace
 | `window-move-to-workspace-silent-next`                                                    | Move the focused window to the next workspace silently     |
 | `window-move-to-workspace-silent-previous`                                                | Move the focused window to the previous workspace silently |
 | `workspace-arrange <scrolling\|dwindle\|master>`                                          | Arrange stacking windows with a temporary layout           |
+| `workspace-insert-above`                                                                 | Insert and focus a workspace above the active one          |
+| `workspace-insert-below`                                                                 | Insert and focus a workspace below the active one          |
 | `workspace-move-down`                                                                     | Move the focused workspace down the list                   |
 | `workspace-move-to-output <destination> [<name> \| --index <1-64> [--output <output>]]`   | Move the active or selected workspace to an output         |
 | `workspace-move-to-output-down`                                                           | Move the workspace to the output below                     |
@@ -266,6 +268,10 @@ Names, `--index` positions, `--create`, and `--pull` are described in [Workspace
 | `workspace-swap-active-output-up`                                                         | Swap active workspace windows with the output above        |
 | `workspace-switch <name> [--create] [--pull] \| --index <1-64> [--output <output>]`       | Switch to the selected workspace                           |
 | `workspace-toggle-show-desktop`                                                           | Minimize or restore the workspace's floating windows       |
+
+On dynamic outputs, `Mod+Ctrl+Up` and `Mod+Ctrl+Down` run the insertion actions by default.
+On horizontal workspace strips, above means before and below means after.
+Inserted workspaces follow the usual dynamic cleanup when left empty.
 
 ## Overview
 

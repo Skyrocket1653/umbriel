@@ -44,4 +44,26 @@ if [[ $("$WORKSPACE") != "3" || $(workspace_name_for_window) != "2" ]]; then
   exit 1
 fi
 
-echo "empty_above keeps distinct sentinels and renumbers after workspace movement"
+# Insert relative to the occupied row while the leading and trailing empty rows are present.
+"$UMBRIEL" msg workspace-switch --index 2 > /dev/null
+before=$("$UMBRIEL" workspaces --json)
+"$UMBRIEL" msg workspace-insert-above > /dev/null
+"$UMBRIEL" workspaces --json | jq -e --argjson before "$before" '
+  .[0].id == $before[0].id and
+  (.[1] | .active and .index == 2 and .occupied == false) and
+  .[2].id == $before[1].id
+' > /dev/null
+
+"$UMBRIEL" msg workspace-switch --index 3 > /dev/null
+for _ in $(seq 40); do
+  [[ $(workspace_names) == "1 2 3" ]] && break
+  sleep 0.05
+done
+[[ $(workspace_names) == "1 2 3" ]]
+"$UMBRIEL" msg workspace-insert-below > /dev/null
+"$UMBRIEL" workspaces --json | jq -e --argjson before "$before" '
+  .[1].id == $before[1].id and
+  (.[2] | .active and .index == 3 and .occupied == false and .id != $before[2].id)
+' > /dev/null
+
+echo "empty_above preserves its leading sentinel and renumbers after workspace movement and insertion"

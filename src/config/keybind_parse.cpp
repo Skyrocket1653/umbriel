@@ -654,6 +654,10 @@ namespace umbriel {
         {"workspace-arrange", "<scrolling|dwindle|master>", "Arrange stacking windows with a temporary layout",
          KeybindAction::WorkspaceArrange, ActionArgKind::ArrangeLayout},
         {"workspace-focus-last", "", "Focus the previously active workspace", KeybindAction::WorkspaceFocusLast},
+        {"workspace-insert-above", "", "Insert and focus a workspace above the active one",
+         KeybindAction::WorkspaceInsertAbove},
+        {"workspace-insert-below", "", "Insert and focus a workspace below the active one",
+         KeybindAction::WorkspaceInsertBelow},
         {"workspace-move-down", "", "Move the focused workspace down the list", KeybindAction::WorkspaceMoveDown},
         {"workspace-move-to-output", "<destination> [<name> | --index <1-64> [--output <output>]]",
          "Move the active or selected workspace to an output", KeybindAction::WorkspaceMoveToOutput,
@@ -1304,6 +1308,8 @@ namespace umbriel {
     // Holding the overview key would thrash open/close.
     add(KeybindAction::OverviewToggle, XKB_KEY_o).repeat = false;
 
+    add(KeybindAction::WorkspaceInsertAbove, XKB_KEY_Up, WLR_MODIFIER_CTRL).repeat = false;
+    add(KeybindAction::WorkspaceInsertBelow, XKB_KEY_Down, WLR_MODIFIER_CTRL).repeat = false;
     for (int index = 0; index < 9; ++index) {
       const uint32_t digit = XKB_KEY_1 + static_cast<uint32_t>(index);
       const uint32_t keypad = XKB_KEY_KP_1 + static_cast<uint32_t>(index);
