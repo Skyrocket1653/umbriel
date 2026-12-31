@@ -328,8 +328,8 @@ namespace umbriel {
       wlr_scene_tree* tree = nullptr;
     };
 
-    // One workspace row's backdrop: the flat fill, plus one mirror per stack surface drawn over it when
-    // `[overview] workspace_wallpaper` is on. The fill is what an output with an empty stack shows.
+    // One workspace row's background: a full-band color fill, independent of the backdrop and the clipped
+    // desktop-mirror tree. Mirrors draw over the fill only when `[overview] workspace_wallpaper` is on.
     struct WorkspaceBackground {
       wlr_scene_tree* tree = nullptr;
       wlr_scene_tree* content = nullptr;
