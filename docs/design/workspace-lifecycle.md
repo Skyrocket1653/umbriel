@@ -6,7 +6,7 @@ This note records the workspace state transitions behind the shorter user guide 
 
 A dynamic output contains anonymous positional workspaces and may also contain persistent named workspaces declared by `[[workspace]]`. Both use the same runtime workspace object and stable identity. Its `named` flag controls whether its label is explicit or generated from its current position.
 
-The inventory maintains these invariants:
+With automatic management enabled (the default), the inventory maintains these invariants:
 
 - Below the 64-workspace limit, it has a trailing empty anonymous workspace. A named empty workspace cannot serve as this sentinel.
 - With `workspaces.empty_above` enabled, it also has a distinct leading empty anonymous workspace while capacity permits, including before the first view maps.
@@ -20,6 +20,12 @@ The inventory maintains these invariants:
 Dynamic reconciliation waits while a workspace slide is active. During the overview it proceeds immediately and notifies the overview so its inventory can be rebuilt.
 
 Occupancy counts mapped, unpinned windows. A client can unmap without destroying its toplevel, so map and unmap events reconcile the inventory even when workspace membership is retained. An eligible empty inactive anonymous workspace is pruned despite retaining unmapped views; those views detach and use normal placement if they remap later. A remap before pruning keeps its workspace and restores the required empty sentinels.
+
+### Manual management and explicit edits
+
+`[workspaces] dynamic = false` disables sentinel creation and anonymous workspace pruning on growable outputs. It does not change the inventory into an exact configured list: explicit insertions, transfers, and protocol create requests remain possible, and workspace IDs survive ordinary reloads. Named declarations and the minimum still apply; at capacity, a new configured name waits for a slot rather than claiming a manual empty workspace. Displaced workspaces retain their usual cleanup rules.
+
+The insert actions reuse the overview's positional insertion primitive. Move-and-follow inserts beside the source, then uses the existing same-group view transfer, which reconciles only after the view joins its destination. Deletion is restricted to an active anonymous workspace with no views or launch reservations, above the minimum count. It settles the live transition before removing the entry and selects an adjacent survivor. Automatic mode may regenerate a required sentinel afterwards.
 
 ## Global inventory
 
