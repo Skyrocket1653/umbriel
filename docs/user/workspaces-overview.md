@@ -1,6 +1,6 @@
 # Workspace Overview
 
-The workspace overview displays every workspace and lets you navigate, focus, close, and move windows. To pick any window from one flat grid instead, use the [spread overview](spread-overview.md). Workspace backgrounds span the output perpendicular to the workspace axis, while window previews retain their zoom and spacing. Wallpaper covers each band without stretching; the spread retains its rounded inset.
+The workspace overview displays every workspace and lets you navigate, focus, close, and move windows. To pick any window from one flat grid instead, use the [spread overview](spread-overview.md). Workspace backgrounds span the output perpendicular to the workspace axis, while window previews retain their zoom and spacing. Wallpaper repeats across each band at the preview zoom, without stretching or rescaling; the spread retains its rounded inset.
 
 ![The workspace overview showing the windows of each workspace](assets/workspaces-overview.webp)
 
@@ -35,7 +35,7 @@ right_button_pan = false
 | `shortcut_keys`            | `"1234567890"` | Preferred keys for shortcut badges.                          |
 | `right_button_pan`         | `false`        | Also navigate the overview with a right-button drag.         |
 
-Background blur uses `[appearance.blur]`. Workspace previews cast a shadow according to `[appearance.shadow]`. Each workspace band uses `colors.overview.workspace_background` independently of `colors.backdrop`, which remains visible between the bands. Wallpaper mirroring can cover the band color; set `workspace_wallpaper = false` for a solid-color band. To keep the backdrop's original color in the gaps, set `colors.overview.background_tint = "#00000000"`.
+Background blur uses `[appearance.blur]`. Workspace previews cast a shadow according to `[appearance.shadow]`. An explicitly configured `colors.overview.workspace_background` is the shared base color of the focused desktop and its overview band. If the key is omitted, the normal desktop retains its original backdrop fallback. Wallpapers draw over that color, and output-sized wallpapers repeat across the overview band without changing their preview zoom. With background blur disabled, `colors.backdrop` appears between the bands instead of the real desktop wallpaper. Set `workspace_wallpaper = false` for solid-color overview bands, and use `colors.overview.background_tint = "#00000000"` for an untinted backdrop. Explicit background blur retains its wallpaper source.
 
 Every key except `zoom`, the two scroll factors, and `right_button_pan` also applies to the [spread overview](spread-overview.md#settings), which has its own `[overview.spread]` table.
 
