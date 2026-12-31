@@ -73,4 +73,67 @@ UMBRIEL_TEST(fractionalRoundingNeverLetsFrameExceedOriginalFootprint) {
   }
 }
 
+namespace {
+  struct StripFit {
+    double frameWidth, frameHeight;
+    double contentWidth, contentHeight;
+  };
+
+  StripFit fitStrip(
+      int width, int height, double projectedW, double projectedH, double targetW, double targetH,
+      int drawn, int titleBar = 0
+  ) {
+    const double localScale = std::min(
+        previewFrameAxisLocalScale(projectedW, width, targetW, drawn),
+        previewFrameAxisLocalScale(projectedH, height, targetH, drawn, titleBar)
+    );
+    const int fittedW = std::max(1, static_cast<int>(std::lround(width * localScale)));
+    const int fittedH = std::max(1, static_cast<int>(std::lround(height * localScale)));
+    const int fittedBar = static_cast<int>(std::lround(titleBar * localScale));
+    const double scale = std::min(
+        previewFrameAxisPresentationScale(projectedW, fittedW, targetW, drawn),
+        previewFrameAxisPresentationScale(projectedH, fittedH, targetH, drawn, fittedBar)
+    );
+    const double contentW = projectedW * scale;
+    const double contentH = projectedH * scale;
+    return {
+        contentW * (1.0 + 2.0 * drawn / fittedW),
+        contentH * (1.0 + (2.0 * drawn + fittedBar) / fittedH),
+        contentW, contentH,
+    };
+  }
+}
+
+UMBRIEL_TEST(fullscreenAndRegularStripGapsMatchExactly) {
+  constexpr double gap = 4;
+  constexpr int drawn = minimumSquareFrameWidth(6, 2);
+  constexpr double bandPadding = (10 + 7) * 0.4;
+  // 2560x1440 output, 0.4 zoom. The regular frame already reserves its live
+  // border, while the fullscreen card does not. Their projected outer endpoints
+  // are snapped separately; they may have different widths.
+  const auto fullscreen = fitStrip(1024, 576, 1024, 576, 1024, 576 + 2 * bandPadding, drawn);
+  CHECK_NEAR(fullscreen.frameWidth, 1024.0, 0.000001);
+  CHECK_NEAR(1024.0 + gap - fullscreen.frameWidth, gap, 0.000001);
+  CHECK_NEAR(fullscreen.contentWidth / fullscreen.contentHeight, 1024.0 / 576.0, 0.000001);
+  CHECK(fullscreen.frameHeight <= 576 + 2 * bandPadding + 0.000001);
+  const auto normal = fitStrip(1010, 562, 1010, 562, 1016, 568 + 2 * bandPadding, drawn);
+  CHECK_NEAR(normal.contentWidth / normal.contentHeight, 1010.0 / 562.0, 0.000001);
+  CHECK_NEAR(normal.frameWidth, 1016.0, 0.000001);
+  CHECK_NEAR(1016.0 + gap - normal.frameWidth, gap, 0.000001);
+}
+
+UMBRIEL_TEST(verticalStripPreservesOuterEdgesIncludingTitlebar) {
+  const auto frame = fitStrip(500, 300, 500, 300, 520, 318, 4, 12);
+  CHECK_NEAR(frame.frameHeight, 318.0, 0.000001);
+  CHECK(frame.frameWidth <= 520.0 + 0.000001);
+  CHECK_NEAR(frame.contentWidth / frame.contentHeight, 500.0 / 300.0, 0.000001);
+}
+
+UMBRIEL_TEST(insufficientCrossPaddingFallsBackToSafeFit) {
+  const auto frame = fitStrip(1024, 576, 1024, 576, 1024, 576, 4);
+  CHECK(frame.frameWidth <= 1024.0);
+  CHECK(frame.frameHeight <= 576.0 + 0.000001);
+  CHECK_NEAR(frame.contentWidth / frame.contentHeight, 1024.0 / 576.0, 0.000001);
+}
+
 int main() { return RUN_TESTS(); }
