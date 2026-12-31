@@ -350,6 +350,7 @@ namespace umbriel {
               {"bottom_left", NavigationAnchor::BottomLeft}, {"bottom", NavigationAnchor::Bottom},
               {"bottom_right", NavigationAnchor::BottomRight}, {"custom", NavigationAnchor::Custom},
           }),
+          registry::choice("layout", &N::layout, {{"dpad", NavigationLayout::Dpad}, {"grid", NavigationLayout::Grid}}),
           registry::integer("button_size", 20, 96, &N::buttonSize),
           registry::integer("gap", 0, 32, &N::gap),
           registry::integer("margin", 0, 256, &N::margin),
