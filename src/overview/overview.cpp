@@ -1394,7 +1394,7 @@ namespace umbriel {
     const auto& area = metrics.usableBox;
     const auto boxes = navigationControlBoxes(
         {area.x, area.y, area.width, area.height}, settings.anchor, settings.buttonSize, settings.gap,
-        settings.margin, settings.x, settings.y
+        settings.margin, settings.x, settings.y, settings.layout
     );
     const bool visible = settings.enabled && interactive() && !m_spread && m_progress > 0.5
         && !cardDragging() && !pointerScrollPressed() && boxes.has_value();
