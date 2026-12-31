@@ -631,6 +631,7 @@ namespace umbriel {
     Workspace* restoreTransferredWorkspace(const DisplacedWorkspace& origin);
     Workspace* insertDynamicWorkspace(size_t index);
     bool moveActiveWorkspace(int direction);
+    bool deleteActiveWorkspace(std::string* error);
     void reconcileInventory();
     void refreshLayouts();
     // Re-resolve the output's workspace axis, settling any live slide on the old
