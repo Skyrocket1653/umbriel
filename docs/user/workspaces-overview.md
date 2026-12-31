@@ -68,7 +68,10 @@ leaves the entire client rectangular and rounds an exterior ring. In border mode
 get their unfocused frame when space permits; the active one uses `colors.accent_primary` or the configured outside
 chalk pattern. Actual fullscreen geometry is unchanged. The configured minimum frame width is scaled with the zoom;
 if the inter-workspace gap is too small, the preview radius is reduced, and the ring width is capped by the available
-padding. Both sides of the workspace band gain padding along the workspace axis using the scaled layout gap and
+padding. Exterior fullscreen rings and extra pixels from rounding regular frame widths stay within their original
+projected outer footprint: the whole client mirror scales down slightly when needed, preserving its aspect ratio
+and the gaps between tiled cards without cropping or reconfiguring client content. Both sides of the workspace band
+gain padding along the workspace axis using the scaled layout gap and
 effective global border width, capped at one quarter of the inter-workspace gap per side. Wallpaper retains its
 original preview scale and the extra padding is filled by the workspace background. Set
 `fullscreen_focus_border = false` for unextended bands (no exterior fullscreen-preview ring in border mode).
