@@ -1517,6 +1517,11 @@ UMBRIEL_TEST(overviewNavigationControlsLoad) {
   CHECK(!store.config().overview.navigationControls.blur);
   CHECK_EQ(store.config().overview.navigationControls.blurStrength, 1.0);
   CHECK(store.config().overview.fullscreenFocusBorder);
+  CHECK(store.config().overview.navigationControls.managementEnabled);
+  CHECK(!store.config().overview.navigationControls.createAndMove);
+  CHECK_EQ(store.config().overview.navigationControls.groupGap, 12);
+  CHECK_EQ(store.config().overview.navigationControls.sectionGap, 20);
+  CHECK_EQ(store.config().overview.navigationControls.groupOrder, umbriel::kDefaultControlGroupOrder);
   file.write(R"([overview]
 fullscreen_focus_border = false
 
@@ -1525,6 +1530,15 @@ enabled = true
 anchor = "custom"
 layout = "grid"
 grid_order = ["left", "right", "up", "down"]
+window_grid_order = ["right", "left", "up", "down"]
+group_order = ["create_workspace", "reorder_workspace", "navigate_window", "move_window", "navigate_workspace", "create_and_move"]
+group_gap = 18
+section_gap = 30
+workspace_navigation_order = ["down", "up"]
+reorder_order = ["down", "up"]
+create_order = ["up", "down"]
+create_and_move_order = ["down", "up"]
+create_and_move = true
 opacity = 0.65
 blur = true
 blur_strength = 0.75
@@ -1542,6 +1556,15 @@ y = 200
   const auto customOrder = umbriel::parseNavigationGridOrder({"left", "right", "up", "down"});
   CHECK(customOrder.has_value());
   CHECK_EQ(controls.gridOrder, *customOrder);
+  CHECK_EQ(controls.windowGridOrder, *umbriel::parseNavigationGridOrder({"right", "left", "up", "down"}));
+  CHECK_EQ(controls.groupOrder[0], umbriel::ControlGroup::CreateWorkspace);
+  CHECK_EQ(controls.groupGap, 18);
+  CHECK_EQ(controls.sectionGap, 30);
+  CHECK(controls.reversePairs[0]);
+  CHECK(controls.reversePairs[1]);
+  CHECK(!controls.reversePairs[2]);
+  CHECK(controls.reversePairs[3]);
+  CHECK(controls.createAndMove);
   CHECK_NEAR(controls.opacity, 0.65, 0.000001);
   CHECK(controls.blur);
   CHECK_NEAR(controls.blurStrength, 0.75, 0.000001);
@@ -1554,7 +1577,7 @@ y = 200
   file.write("[overview.navigation_controls]\nenabled = false\nlayout = \"dpad\"\n");
   CHECK(store.reload().success);
   CHECK(!store.config().overview.navigationControls.enabled);
-  CHECK_EQ(store.config().overview.navigationControls.layout, umbriel::NavigationLayout::Dpad);
+  CHECK_EQ(store.config().overview.navigationControls.layout, umbriel::NavigationLayout::Grid);
   for (const auto invalid : {
            R"(["up", "right", "up", "left"])", R"(["up", "right", "down"])",
            R"(["up", "right", "down", "north"])", R"(["up", "right", 3, "left"])",
