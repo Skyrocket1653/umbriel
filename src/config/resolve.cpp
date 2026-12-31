@@ -885,7 +885,7 @@ namespace umbriel {
     ResolvedWorkspaceSet result;
     if (inventory == nullptr) {
       result.dynamic = true;
-      const size_t sentinels = config.workspaces.emptyAbove ? 2 : 1;
+      const size_t sentinels = config.workspaces.dynamic && config.workspaces.emptyAbove ? 2 : 1;
       const size_t count = std::max(resolveDynamicWorkspaceMinimum(config, identity), sentinels);
       result.workspaces.reserve(count);
       for (size_t index = 0; index < count; ++index) {
