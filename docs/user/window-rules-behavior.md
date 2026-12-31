@@ -11,23 +11,23 @@ vrr = "always"
 
 ## Behavior keys
 
-| Key                       | Default | Description                                                                                                                 |
-| ------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Key                                | Default | Description                                                                                                                                                                                                                                |
+| ---------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `mouse.sensitivity_multiplier`     | 1.0     | Pointer and accelerated relative-motion multiplier accepting any finite number, default 1.0, on top of device acceleration and sensitivity. Uses the window receiving pointer input.                                                       |
 | `mouse.raw_sensitivity_multiplier` | 1.0     | Unaccelerated raw-input multiplier accepting any finite number, default 1.0. Accelerated relative motion uses `mouse.sensitivity_multiplier`, independently of this value.                                                                 |
 | `mouse.wheel_multiplier`           | 1.0     | Application mouse-wheel scrolling multiplier accepting any finite number, default 1.0. Scales vertical and horizontal wheel motion, including high-resolution value120 ticks. Touchpad scrolling and compositor navigation are unaffected. |
 | `mouse.device`                     | —       | An array of named device overrides for this window. Each entry has an exact, case-sensitive `name` and any of the four mouse settings above or below. Unspecified settings inherit the window defaults.                                    |
 | `mouse.sensitivity_warning`        | true    | Show the compositor banner for invalid or oversized scaled mouse or wheel input; default `true`. Set `false` to hide it for this window. Logging and numeric checks remain enabled for mouse and wheel multipliers.                        |
-| `confine_pointer`         | `false` | Keep the pointer inside the window while it has keyboard focus. See [Games](#games).                                        |
-| `allow_shortcuts_inhibit` | `true`  | Let the app take over compositor shortcuts. See [Keep compositor shortcuts](#keep-compositor-shortcuts).                    |
-| `background_render`       | `false` | Keep drawing while hidden. See [Keep drawing while hidden](#keep-drawing-while-hidden).                                     |
-| `block_capture`           | `false` | Leave the window out of screenshots and recordings. See [Hide a window from screenshots](#hide-a-window-from-screenshots).  |
-| `focus_on_activate`       | global  | Override `general.focus_on_activate`. See [Focus on activation](#focus-on-activation).                                      |
-| `windowed_fullscreen`     | `false` | Keep client-requested fullscreen inside the window. See [Fullscreen inside a window](#fullscreen-inside-a-window).          |
-| `touchpad_scroll_factor`  | unset   | Touchpad scroll speed multiplier, 0.1 to 10.0. See [Touchpad scroll speed](#touchpad-scroll-speed).                         |
-| `vrr`                     | output  | Override the output's [VRR](display-features.md#variable-refresh-rate) policy: `"disabled"`, `"always"`, or `"fullscreen"`. |
-| `tearing`                 | client  | Request (`true`) or veto (`false`) [tearing](display-features.md#tearing).                                                  |
-| `hdr`                     | output  | Override the output's [HDR](display-features.md#hdr) policy.                                                                |
+| `confine_pointer`                  | `false` | Keep the pointer inside the window while it has keyboard focus. See [Games](#games).                                                                                                                                                       |
+| `allow_shortcuts_inhibit`          | `true`  | Let the app take over compositor shortcuts. See [Keep compositor shortcuts](#keep-compositor-shortcuts).                                                                                                                                   |
+| `background_render`                | `false` | Keep drawing while hidden. See [Keep drawing while hidden](#keep-drawing-while-hidden).                                                                                                                                                    |
+| `block_capture`                    | `false` | Leave the window out of screenshots and recordings. See [Hide a window from screenshots](#hide-a-window-from-screenshots).                                                                                                                 |
+| `focus_on_activate`                | global  | Override `general.focus_on_activate`. See [Focus on activation](#focus-on-activation).                                                                                                                                                     |
+| `windowed_fullscreen`              | `false` | Keep client-requested fullscreen inside the window. See [Fullscreen inside a window](#fullscreen-inside-a-window). |
+| `touchpad_scroll_factor`           | unset   | Touchpad scroll speed multiplier, 0.1 to 10.0. See [Touchpad scroll speed](#touchpad-scroll-speed).                                                                                                                                        |
+| `vrr`                              | output  | Override the output's [VRR](display-features.md#variable-refresh-rate) policy: `"disabled"`, `"always"`, or `"fullscreen"`.                                                                                                                |
+| `tearing`                          | client  | Request (`true`) or veto (`false`) [tearing](display-features.md#tearing).                                                                                                                                                                 |
+| `hdr`                              | output  | Override the output's [HDR](display-features.md#hdr) policy.                                                                                                                                                                               |
 
 `vrr`, `tearing`, and `hdr` apply while the window is focused. A window rule's `vrr = "fullscreen"` follows the window's own fullscreen state.
 
