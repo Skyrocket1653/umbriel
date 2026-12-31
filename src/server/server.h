@@ -693,6 +693,7 @@ namespace umbriel {
     std::unique_ptr<SceneRoots> m_sceneRoots;
     wlr_scene_rect* m_lockBlank = nullptr;
     wlr_scene_rect* m_backdrop = nullptr;
+    wlr_scene_rect* m_overviewBackdrop = nullptr;
     bool m_sessionLocked = false;
     // Name of the output that held keyboard focus when the session locked, so
     // unlocking restores focus there instead of wherever the cursor rests.
