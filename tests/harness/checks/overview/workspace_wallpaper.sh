@@ -73,6 +73,8 @@ assert_rgb() {
 grim "$MIRRORED"
 "$UMBRIEL" msg overview-close > /dev/null
 assert_rgb "wallpaper mirrored" "$MIRRORED" 632 352 85 119 170
+assert_rgb "wallpaper reaches left edge" "$MIRRORED" 8 352 85 119 170
+assert_rgb "wallpaper reaches right edge" "$MIRRORED" 1256 352 85 119 170
 assert_rgb "bottom layer mirrored" "$MIRRORED" 344 204 0 255 0
 # The real bottom layer is hidden while its copies stand in, so its own corner shows the wallpaper.
 assert_rgb "bottom layer hidden" "$MIRRORED" 40 40 85 119 170
@@ -84,6 +86,8 @@ assert_rgb "bottom layer hidden" "$MIRRORED" 40 40 85 119 170
 grim "$FLAT"
 "$UMBRIEL" msg overview-close > /dev/null
 assert_rgb "wallpaper disabled" "$FLAT" 632 352 255 0 0
+assert_rgb "fill reaches left edge" "$FLAT" 8 352 255 0 0
+assert_rgb "fill reaches right edge" "$FLAT" 1256 352 255 0 0
 assert_rgb "bottom layer kept" "$FLAT" 40 40 0 255 0
 
 # Horizontally arranged workspaces put the adjacent preview beside the active one instead of below it, so a preview's
@@ -112,12 +116,14 @@ grim "$HORIZONTAL"
 # own top-left corner as a 100x100 square, which is where the copies become traceable.
 assert_rgb "active bottom layer mirrored" "$HORIZONTAL" 344 204 0 255 0
 assert_rgb "adjacent bottom layer mirrored" "$HORIZONTAL" 1060 210 0 255 0
+assert_rgb "wallpaper reaches bottom edge" "$HORIZONTAL" 632 696 85 119 170
+assert_rgb "wallpaper reaches top edge" "$HORIZONTAL" 632 8 85 119 170
 # Nothing steps along Y: where a vertically stacked second preview would have put its copy, the wallpaper is all there
 # is. The real bottom layer is still hidden while the copies stand in.
 assert_rgb "no bottom layer copy below" "$HORIZONTAL" 360 630 85 119 170
 assert_rgb "bottom layer hidden" "$HORIZONTAL" 40 40 85 119 170
 
-# With the mirrors off, each preview shows the flat fill instead, which draws the preview's own bounds: the adjacent
+# With the mirrors off, each preview shows the flat fill across its full background band: the adjacent
 # fill sits to the right, and it stops at the gap rather than bleeding across it.
 write_horizontal_config false
 "$UMBRIEL" msg config-reload > /dev/null
@@ -127,6 +133,8 @@ grim "$HORIZONTAL_FLAT"
 assert_rgb "active fill" "$HORIZONTAL_FLAT" 632 352 255 0 0
 assert_rgb "adjacent fill beside" "$HORIZONTAL_FLAT" 1100 352 255 0 0
 assert_rgb "gap between previews" "$HORIZONTAL_FLAT" 990 352 85 119 170
-assert_rgb "nothing below the previews" "$HORIZONTAL_FLAT" 632 620 85 119 170
+assert_rgb "active fill reaches bottom edge" "$HORIZONTAL_FLAT" 632 696 255 0 0
+assert_rgb "active fill reaches top edge" "$HORIZONTAL_FLAT" 632 8 255 0 0
+assert_rgb "gap extends to bottom edge" "$HORIZONTAL_FLAT" 990 696 85 119 170
 
 echo "workspace previews mirror the background- and bottom-layer surfaces, and fall back to the flat fill when disabled"
