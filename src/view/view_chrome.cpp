@@ -178,11 +178,8 @@ namespace umbriel {
   }
 
   int View::opaqueBorderInset() const {
-    if (!decorated() || scheduledFullscreen()) {
-      return 0;
-    }
     const auto* border = m_decoration.borderNode();
-    if (border == nullptr || !border->node.enabled) {
+    if (!decorated() || scheduledFullscreen() || border == nullptr || !border->node.enabled) {
       return 0;
     }
     if (border->draw_pattern != nullptr) {
