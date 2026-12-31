@@ -339,6 +339,22 @@ namespace umbriel {
       using registry::real;
       using O = Config::Overview;
       using S = O::Spread;
+      using N = O::NavigationControls;
+      static const registry::Fields<N> navigationControls{
+          boolean("enabled", &N::enabled),
+          registry::choice("anchor", &N::anchor, {
+              {"top_left", NavigationAnchor::TopLeft}, {"top", NavigationAnchor::Top},
+              {"top_right", NavigationAnchor::TopRight}, {"left", NavigationAnchor::Left},
+              {"center", NavigationAnchor::Center}, {"right", NavigationAnchor::Right},
+              {"bottom_left", NavigationAnchor::BottomLeft}, {"bottom", NavigationAnchor::Bottom},
+              {"bottom_right", NavigationAnchor::BottomRight}, {"custom", NavigationAnchor::Custom},
+          }),
+          registry::integer("button_size", 20, 96, &N::buttonSize),
+          registry::integer("gap", 0, 32, &N::gap),
+          registry::integer("margin", 0, 256, &N::margin),
+          registry::integer("x", -65536, 65536, &N::x),
+          registry::integer("y", -65536, 65536, &N::y),
+      };
       static const registry::Fields<S> spread{
           boolean("all_workspaces", &S::allWorkspaces),
           boolean("all_outputs", &S::allOutputs),
@@ -346,6 +362,8 @@ namespace umbriel {
       };
       static const registry::Fields<O> fields{
           registry::table("spread", &O::spread, spread),
+          registry::table("navigation_controls", &O::navigationControls, navigationControls),
+          boolean("fullscreen_focus_border", &O::fullscreenFocusBorder),
           real("zoom", 0.1, 0.75, &O::zoom),
           real("scroll_factor_horizontal", 0.1, 10.0, &O::scrollFactorHorizontal),
           real("scroll_factor_vertical", 0.1, 10.0, &O::scrollFactorVertical),
