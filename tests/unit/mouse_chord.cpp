@@ -162,4 +162,95 @@ UMBRIEL_TEST(timerDeadlineSurvivesTimestampWrap) {
   CHECK(mouseChordDeadlineReached(2, 2));
 }
 
+UMBRIEL_TEST(orderedChordRequiresMiddleBeforeBothOtherButtons) {
+  constexpr MouseChordStages stages{middle, left | right};
+  std::array<MouseChordMask, 3> order{left, right, middle};
+  int matches = 0;
+  do {
+    MouseChordState state;
+    for (size_t i = 0; i < order.size(); ++i) {
+      state.press(order[i]);
+      const bool expected = i == 2 && order.front() == middle;
+      CHECK_EQ(state.matches(chord, order[i], stages), expected);
+      matches += expected;
+    }
+  } while (std::next_permutation(order.begin(), order.end()));
+  CHECK_EQ(matches, 2);
+}
+
+UMBRIEL_TEST(threeStagesRequireExactOrder) {
+  constexpr MouseChordStages stages{middle, left, right};
+  std::array<MouseChordMask, 3> order{left, right, middle};
+  do {
+    MouseChordState state;
+    for (const auto bit : order) {
+      state.press(bit);
+    }
+    CHECK_EQ(state.matches(chord, order.back(), stages), order[0] == middle && order[1] == left);
+  } while (std::next_permutation(order.begin(), order.end()));
+}
+
+UMBRIEL_TEST(orderedFourButtonChordRequiresWholeFirstStage) {
+  constexpr auto back = mouseChordBit(BTN_SIDE);
+  constexpr auto forward = mouseChordBit(BTN_EXTRA);
+  constexpr auto four = left | right | back | forward;
+  constexpr MouseChordStages stages{back | forward, left | right};
+  std::array<MouseChordMask, 4> order{left, right, back, forward};
+  int matches = 0;
+  do {
+    MouseChordState state;
+    for (const auto bit : order) {
+      state.press(bit);
+    }
+    const bool expected = ((order[0] | order[1]) == (back | forward));
+    CHECK_EQ(state.matches(four, order.back(), stages), expected);
+    matches += expected;
+  } while (std::next_permutation(order.begin(), order.end()));
+  CHECK_EQ(matches, 4);
+}
+
+UMBRIEL_TEST(earlyButtonsMustBeReleasedAndPressedAgain) {
+  constexpr MouseChordStages stages{middle, left | right};
+  MouseChordState state;
+  state.press(left);
+  state.press(right);
+  state.press(middle);
+  CHECK(!state.matches(chord, middle, stages));
+  state.release(left);
+  state.press(left);
+  CHECK(!state.matches(chord, left, stages));
+  state.release(right);
+  state.press(right);
+  CHECK(state.matches(chord, right, stages));
+  state.release(middle);
+  state.press(middle);
+  CHECK(!state.matches(chord, middle, stages));
+  state.release(left);
+  state.press(left);
+  state.release(right);
+  state.press(right);
+  CHECK(state.matches(chord, right, stages));
+}
+
+UMBRIEL_TEST(orderedChordsIgnoreUnrelatedButtonsAndBufferTimeout) {
+  constexpr MouseChordStages stages{middle, left | right};
+  MouseChordState state;
+  state.press(middle);
+  state.defer(middle);
+  state.forward(middle);
+  state.press(mouseChordBit(BTN_SIDE));
+  state.press(right);
+  state.press(left);
+  CHECK(state.matches(chord, left, stages));
+  state.complete(chord, left);
+  state.release(left);
+  state.press(left);
+  CHECK(!state.matches(chord, left, stages));
+  state.cancel();
+  state.press(left);
+  state.press(right);
+  state.press(middle);
+  CHECK(!state.matches(chord, middle, stages));
+}
+
 int main() { return RUN_TESTS(); }

@@ -1189,6 +1189,30 @@ UMBRIEL_TEST(mouseChordConfigBufferDefaultsAndOverrides) {
   CHECK(containsDiagnostic(store, "chord_buffer_ms"));
 }
 
+UMBRIEL_TEST(orderedMouseChordsRetainDistinctStageOrder) {
+  const TempConfig file;
+  ConfigStore& store = umbriel::configStore();
+  store.setRootPath(file.path(), true);
+  file.write(R"([keybinds]
+"{MouseMiddle}>[MouseLeft]+[MouseRight]" = "overview-toggle"
+"{MouseMiddle}>[MouseRight]+[MouseLeft]" = "overview-toggle"
+"[MouseLeft]+[MouseRight]>{MouseMiddle}" = "overview-toggle"
+"{MouseMiddle}+[MouseLeft]+[MouseRight]" = "overview-toggle"
+)");
+  CHECK(store.reload().success);
+  const auto& binds = store.config().keybinds;
+  CHECK_EQ(binds.size(), size_t{3});
+  CHECK(containsDiagnostic(store, "duplicate keybind"));
+  using umbriel::mouseChordBit;
+  const auto middle = mouseChordBit(BTN_MIDDLE);
+  const auto sides = mouseChordBit(BTN_LEFT) | mouseChordBit(BTN_RIGHT);
+  for (const auto& stages : {umbriel::MouseChordStages{middle, sides},
+                             umbriel::MouseChordStages{sides, middle},
+                             umbriel::MouseChordStages{}}) {
+    CHECK(std::ranges::any_of(binds, [&](const auto& bind) { return bind.mouseChordStages == stages; }));
+  }
+}
+
 UMBRIEL_TEST(keybindTableLoadsCooldown) {
   const TempConfig file;
   ConfigStore& store = umbriel::configStore();
