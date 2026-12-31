@@ -147,11 +147,11 @@ namespace umbriel {
     if (m_workspaces.empty()) {
       return 0;
     }
-    const bool hasLeadingSentinel = m_dynamic
+    const bool hasLeadingSentinel = m_dynamic && config().workspaces.dynamic
         && config().workspaces.emptyAbove
         && !m_workspaces.front()->named()
         && !m_workspaces.front()->occupied();
-    const bool hasTrailingSentinel = m_dynamic
+    const bool hasTrailingSentinel = m_dynamic && config().workspaces.dynamic
         && !m_workspaces.back()->named()
         && !m_workspaces.back()->occupied()
         && (!hasLeadingSentinel || m_workspaces.size() > 1);
@@ -348,7 +348,7 @@ namespace umbriel {
     if (target < 0 || target >= static_cast<std::ptrdiff_t>(m_workspaces.size())) {
       return false;
     }
-    if (m_dynamic) {
+    if (m_dynamic && config().workspaces.dynamic) {
       if (direction > 0) {
         const bool targetIsTrailingEmpty = static_cast<size_t>(target) == m_workspaces.size() - 1
             && !m_workspaces[static_cast<size_t>(target)]->named()
@@ -654,8 +654,28 @@ namespace umbriel {
       }
       return;
     }
-    const bool emptyAbove = config().workspaces.emptyAbove;
     const size_t minimum = resolveDynamicWorkspaceMinimum(config(), identity);
+    if (!config().workspaces.dynamic) {
+      // Preserve runtime workspaces and their identities, including inactive empty ones. Honor named declarations,
+      // the output minimum and displaced-output cleanup, but do not generate or prune anonymous sentinels.
+      while (m_workspaces.size() < minimum && !m_reservedWorkspaces.empty()) {
+        restoreLaunchWorkspace(*m_reservedWorkspaces.back());
+      }
+      while (m_workspaces.size() < minimum && storedWorkspaceCount() < kMaxWorkspaces) {
+        appendDynamicWorkspace();
+      }
+      if (m_active == nullptr && !m_workspaces.empty()) {
+        m_active = m_workspaces.front().get();
+        m_active->setActive(true);
+      }
+      finishInventoryChange();
+      if (!m_server->unattachedWorkspaces().empty()) {
+        m_server->reattachUnattachedWorkspaces();
+      }
+      return;
+    }
+
+    const bool emptyAbove = config().workspaces.emptyAbove;
     Workspace* frontKeeper = nullptr;
     if (emptyAbove && !m_workspaces.empty() && !m_workspaces.front()->named() && !m_workspaces.front()->occupied()) {
       frontKeeper = m_workspaces.front().get();
@@ -744,7 +764,7 @@ namespace umbriel {
     if (hasCapacity()) {
       return true;
     }
-    if (!m_dynamic) {
+    if (!m_dynamic || !config().workspaces.dynamic) {
       return false;
     }
     const bool emptyAbove = config().workspaces.emptyAbove;
@@ -1215,6 +1235,9 @@ namespace umbriel {
     }
     if (!m_dynamic) {
       return nullptr;
+    }
+    if (!config().workspaces.dynamic) {
+      return insertDynamicWorkspace(m_workspaces.size());
     }
     const auto empty = std::ranges::find_if(m_workspaces.rbegin(), m_workspaces.rend(), [](const auto& workspace) {
       return !workspace->displacedWorkspace() && !workspace->named() && !workspace->occupied();
