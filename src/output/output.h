@@ -91,6 +91,7 @@ namespace umbriel {
     bool fullscreenAboveTopLayer() const { return m_fullscreenAboveTopLayer; }
 
     void arrangeLayers();
+    void updateWorkspaceBackground();
     // Record that something on this output became stale; flushed at the top of the next frame. Schedules that frame, so
     // recording is always enough on its own: marking work that nothing then asks for would simply never happen.
     void markDirty(Dirty what);
@@ -319,6 +320,7 @@ namespace umbriel {
     std::string m_resolvedColorProfile = "none";
     bool m_sdrGamutResolved = false;
     wlr_scene_output* m_sceneOutput = nullptr;
+    wlr_scene_rect* m_workspaceBackground = nullptr;
     wlr_scene_tree* m_layerTrees[kLayerCount]{};
     wlr_scene_tree* m_layerPopupTrees[kLayerCount]{};
     wlr_scene_tree* m_viewRoot = nullptr;

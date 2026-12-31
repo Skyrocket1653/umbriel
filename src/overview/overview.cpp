@@ -1,6 +1,7 @@
 #include "overview/overview.h"
 
 #include "overview/preview_geometry.h"
+#include "overview/wallpaper_tiles.h"
 extern "C" {
 #include <umbrielfx/render/effect.h>
 #include <wlr/types/wlr_buffer.h>
@@ -1516,7 +1517,11 @@ namespace umbriel {
     // The solid workspace color owns the entire band in output coordinates. It is not part of the
     // wallpaper's clipped and transformed mirror tree, and does not change the backdrop or the gaps.
     layoutWorkspaceBackground(
-        background.fill, full, radius, tint(config().colors.overview.workspaceBackground, m_progress)
+        background.fill, full, radius,
+        tint(
+            config().colors.overview.workspaceBackground,
+            presented != nullptr && config().colors.overview.workspaceBackgroundExplicit ? 1.0 : m_progress
+        )
     );
     if (background.fill != nullptr) {
       presentPreviewNode(
@@ -1538,36 +1543,19 @@ namespace umbriel {
       const bool visible = desktopSourceBox(*mirror->source, box);
       wlr_scene_node_set_enabled(&mirror->buffer->node, visible);
       if (!visible) {
+        for (auto* copy : mirror->repeats) {
+          wlr_scene_node_set_enabled(&copy->node, false);
+        }
         continue;
       }
-      setDesktopSamplingReference(
-          mirror->buffer, desktopSourceBuffer(*mirror->source), metrics.outputBox, metrics.outputScale,
-          metrics.outputPixelWidth, metrics.outputPixelHeight
-      );
       const bool spansOutput = box.x <= 0
           && box.y <= 0
           && box.x + box.width >= metrics.outputBox.width
           && box.y + box.height >= metrics.outputBox.height;
-      double sx = z;
-      double sy = z;
-      double x = offsetX;
-      double y = offsetY;
-      if (presented != nullptr) {
-        const double localX = full.width / presented->width;
-        const double localY = full.height / presented->height;
-        // Cover the expanded band without stretching; crop along its short axis.
-        const double scale = spansOutput
-            ? std::max(presented->width / metrics.outputBox.width, presented->height / metrics.outputBox.height)
-            : z;
-        sx = scale * localX;
-        sy = scale * localY;
-        if (spansOutput) {
-          x = (full.width - metrics.outputBox.width * sx) / 2;
-          y = (full.height - metrics.outputBox.height * sy) / 2;
-        }
-      }
+      const double sx = presented != nullptr ? z * full.width / presented->width : z;
+      const double sy = presented != nullptr ? z * full.height / presented->height : z;
       const wlr_fbox mirrorBox = presented != nullptr
-          ? wlr_fbox{local.x + box.x * sx + x, local.y + box.y * sy + y,
+          ? wlr_fbox{local.x + box.x * sx + offsetX, local.y + box.y * sy + offsetY,
                      std::max(1.0, box.width * sx), std::max(1.0, box.height * sy)}
           : wlr_fbox{
                 static_cast<double>(full.x + static_cast<int>(std::lround(box.x * z + offsetX))),
@@ -1575,21 +1563,70 @@ namespace umbriel {
                 static_cast<double>(std::max(1, static_cast<int>(std::lround(box.width * z)))),
                 static_cast<double>(std::max(1, static_cast<int>(std::lround(box.height * z)))),
             };
-      const wlr_box destination = roundedPreviewBox(mirrorBox);
-      wlr_scene_node_set_position(&mirror->buffer->node, destination.x, destination.y);
-      wlr_scene_buffer_set_dest_size(mirror->buffer, destination.width, destination.height);
-      presentPreviewNode(&mirror->buffer->node, destination, mirrorBox);
-      // Lets the scene skip the background beneath a wallpaper that declares itself opaque.
-      setScaledOpaqueRegion(
-          mirror->buffer, mirror->source->surface->opaque_region, box.width, box.height, destination.width,
-          destination.height
-      );
-      // Only a surface spanning the whole output takes the preview's rounding; a smaller one keeps its own edges.
-      wlr_scene_buffer_set_corner_radii(mirror->buffer, corner_radii_all(spansOutput ? radius : 0));
-      const wlr_box corners{
-          local.x - mirror->buffer->node.x, local.y - mirror->buffer->node.y, local.width, local.height
+      auto* sourceBuffer = desktopSourceBuffer(*mirror->source);
+      const auto layoutCopy = [&](wlr_scene_buffer* buffer, const wlr_fbox& geometry) {
+        setDesktopSamplingReference(
+            buffer, sourceBuffer, metrics.outputBox, metrics.outputScale,
+            metrics.outputPixelWidth, metrics.outputPixelHeight
+        );
+        const wlr_box destination = roundedPreviewBox(geometry);
+        wlr_scene_node_set_position(&buffer->node, destination.x, destination.y);
+        wlr_scene_buffer_set_dest_size(buffer, destination.width, destination.height);
+        presentPreviewNode(&buffer->node, destination, geometry);
+        setScaledOpaqueRegion(
+            buffer, mirror->source->surface->opaque_region, box.width, box.height, destination.width, destination.height
+        );
+        wlr_scene_buffer_set_corner_radii(buffer, corner_radii_all(spansOutput ? radius : 0));
+        const wlr_box corners{
+            local.x - buffer->node.x, local.y - buffer->node.y, local.width, local.height
+        };
+        wlr_scene_buffer_set_corner_box(buffer, roundToFull && spansOutput ? &corners : nullptr);
+        wlr_scene_node_set_enabled(&buffer->node, true);
       };
-      wlr_scene_buffer_set_corner_box(mirror->buffer, roundToFull && spansOutput ? &corners : nullptr);
+      layoutCopy(mirror->buffer, mirrorBox);
+
+      // A wallpaper keeps precisely the same zoom and center as the windows. Repeat it along
+      // the unbounded scrolling axis, clipped to the workspace band; never zoom it to cover
+      // or repeat a smaller panel/widget. Spread insets and thumbnails keep their own layout.
+      size_t used = 0;
+      bool added = false;
+      if (presented != nullptr && spansOutput) {
+        const bool repeatX = metrics.axis == WorkspaceAxis::Vertical;
+        const double start = repeatX ? mirrorBox.x : mirrorBox.y;
+        const double extent = repeatX ? mirrorBox.width : mirrorBox.height;
+        const double limit = repeatX ? local.width : local.height;
+        const WallpaperTileRange range = wallpaperTileRange(start, extent, limit);
+        for (int tile = -range.before; tile <= range.after; ++tile) {
+          if (tile == 0) {
+            continue;
+          }
+          if (used == mirror->repeats.size()) {
+            wlr_scene_buffer* copy = mirror->source->mirror->addCopy(background.content);
+            if (copy == nullptr) {
+              break;
+            }
+            (void)umbrielfx_scene_node_share_capture_policy(&copy->node, &mirror->source->tree->node);
+            // Put repeats beside their own source, below all later desktop layers.
+            wlr_scene_node* previous = used == 0 ? &mirror->buffer->node : &mirror->repeats.back()->node;
+            wlr_scene_node_place_above(&copy->node, previous);
+            mirror->repeats.push_back(copy);
+            added = true;
+          }
+          wlr_fbox geometry = mirrorBox;
+          if (repeatX) {
+            geometry.x += tile * extent;
+          } else {
+            geometry.y += tile * extent;
+          }
+          layoutCopy(mirror->repeats[used++], geometry);
+        }
+      }
+      for (size_t index = used; index < mirror->repeats.size(); ++index) {
+        wlr_scene_node_set_enabled(&mirror->repeats[index]->node, false);
+      }
+      if (added) {
+        mirror->source->mirror->sync(sourceBuffer, m_server->colorManager());
+      }
     }
   }
 
@@ -2514,6 +2551,11 @@ namespace umbriel {
 
     m_server->sceneRoots().setEnabled(SceneRoot::Windows, false);
     m_server->sceneRoots().setEnabled(SceneRoot::Fullscreen, false);
+    // Explicit background blur keeps its original wallpaper source. Otherwise the gaps reveal
+    // the configured backdrop, not the unscaled desktop wallpaper or solid workspace color.
+    m_server->sceneRoots().setEnabled(
+        SceneRoot::OverviewBackdrop, !m_spread && !(config().overview.backgroundBlur && config().appearance.blur.enabled)
+    );
     wlr_scene_node_set_enabled(&m_tree->node, true);
     // Bottom-layer surfaces are mirrored into every row, so the real ones step aside the way windows do. The
     // background layer stays: it is the blur source and what shows around the filmstrip.
@@ -2866,6 +2908,7 @@ namespace umbriel {
     m_stripPressWorkspace = nullptr;
     m_spreadReflow.snap(1.0);
     m_server->sceneRoots().setEnabled(SceneRoot::OverviewBlur, false);
+    m_server->sceneRoots().setEnabled(SceneRoot::OverviewBackdrop, false);
 
     if (m_tree != nullptr) {
       wlr_scene_node_set_enabled(&m_tree->node, false);
