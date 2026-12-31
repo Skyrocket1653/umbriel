@@ -534,6 +534,9 @@ namespace {
     case A::WorkspacePrevious:
     case A::WorkspaceInsertAbove:
     case A::WorkspaceInsertBelow:
+    case A::WindowMoveToNewWorkspaceAbove:
+    case A::WindowMoveToNewWorkspaceBelow:
+    case A::WorkspaceDelete:
     case A::WorkspaceMoveDown:
     case A::WorkspaceMoveUp:
     case A::WorkspaceSetLayout:
