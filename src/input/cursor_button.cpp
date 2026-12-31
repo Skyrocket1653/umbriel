@@ -1,6 +1,7 @@
 #include "config/config.h"
 #include "input/cursor.h"
 #include "input/cursor_internal.h"
+#include "input/event_time.h"
 #include "input/gestures.h"
 #include "input/seat.h"
 #include "input/toplevel_drag.h"
@@ -20,6 +21,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <iterator>
 #include <linux/input-event-codes.h>
 
 namespace umbriel {
@@ -34,6 +36,216 @@ namespace umbriel {
     dispatchButton(source, timeMsec, button, state);
     if (state == WL_POINTER_BUTTON_STATE_RELEASED) {
       m_server->executeReleaseBind(source, button);
+    }
+  }
+
+  void Cursor::processMouseChordButton(
+      const void* source, uint32_t timeMsec, uint32_t button, wl_pointer_button_state state
+  ) {
+    const auto bit = mouseChordBit(button);
+    if (bit == 0) {
+      processButton(source, timeMsec, button, state);
+      return;
+    }
+    const uint32_t now = monotonicMsec();
+    flushMouseChordBuffers(now, timeMsec);
+    const auto findDevice = [&] {
+      return std::ranges::find_if(m_mouseChordDevices, [source](const auto& device) { return device.source == source; });
+    };
+    auto it = findDevice();
+    const bool pressed = state == WL_POINTER_BUTTON_STATE_PRESSED;
+    if (it == m_mouseChordDevices.end()) {
+      if (!pressed || std::ranges::none_of(config().keybinds, [](const auto& bind) { return bind.mouseChord != 0; })) {
+        processButton(source, timeMsec, button, state);
+        scheduleMouseChordTimer(now);
+        return;
+      }
+      m_mouseChordDevices.push_back({.source = source});
+      it = std::prev(m_mouseChordDevices.end());
+    }
+    auto& device = *it;
+    const auto index = static_cast<size_t>(std::countr_zero(bit));
+    if (!pressed) {
+      if ((device.state.pending & bit) != 0) {
+        const auto& deferred = device.buttons[index];
+        const bool overviewActive = m_server->overview() != nullptr && m_server->overview()->active();
+        if (deferred.focusedSurface != m_server->seat()->wlr()->pointer_state.focused_surface
+            || deferred.overviewActive != overviewActive) {
+          device.state.discard(bit);
+        }
+      }
+      const auto result = device.state.release(bit);
+      if (device.state.idle()) {
+        m_mouseChordDevices.erase(it);
+      }
+      scheduleMouseChordTimer(now);
+      if (result == MouseChordState::Release::Consume) {
+        m_server->pendingReleases().forgetPress(source, button);
+        m_server->notifyIdleActivity();
+        return;
+      }
+      if (result == MouseChordState::Release::Replay) {
+        // A quick unbound tap must not disappear merely because it was
+        // released inside the buffering interval.
+        processButton(source, timeMsec, button, WL_POINTER_BUTTON_STATE_PRESSED);
+      }
+      processButton(source, timeMsec, button, state);
+      return;
+    }
+    if (!device.state.press(bit)) {
+      return; // physical button repeats are not new chord edges
+    }
+    device.buttons[index].button = button;
+    const uint32_t modifiers = m_server->keyboardModifiers();
+    // Never steal a client data drag or an active compositor move/resize.
+    const bool canChord = isPassthrough() && m_server->seat()->wlr()->drag == nullptr
+        && !m_server->overlays().modalVisible();
+    if (canChord) {
+      if (const Keybind* bind = m_server->matchMouseChord(device.state, bit, modifiers)) {
+        const Keybind action = *bind;
+        // Update state before dispatch: an action may reload config, open
+        // overview, or lock the session synchronously.
+        device.state.complete(action.mouseChord, bit);
+        scheduleMouseChordTimer(now);
+        noteActivity();
+        cancelUnclaimedXwaylandPointerRestore();
+        m_server->notePointerHover(nullptr);
+        m_server->notifyInputActivity();
+        cancelHotCorner();
+        m_server->cancelModifierTap();
+        m_server->executeAction(action);
+        return;
+      }
+      const int delay = device.state.latched == 0 ? m_server->mouseChordBufferDelay(bit, modifiers) : 0;
+      if (delay > 0) {
+        if (m_mouseChordTimer == nullptr) {
+          m_mouseChordTimer = wl_event_loop_add_timer(
+              wl_display_get_event_loop(m_server->display()), onMouseChordTimer, this
+          );
+        }
+        if (m_mouseChordTimer != nullptr) {
+          device.state.defer(bit);
+          device.buttons[index].deadline = now + static_cast<uint32_t>(delay);
+          device.buttons[index].sequence = ++m_mouseChordSequence;
+          device.buttons[index].focusedSurface = m_server->seat()->wlr()->pointer_state.focused_surface;
+          device.buttons[index].overviewActive = m_server->overview() != nullptr && m_server->overview()->active();
+          m_server->notifyIdleActivity();
+          m_server->cancelModifierTap();
+          noteActivity();
+          scheduleMouseChordTimer(now);
+          return;
+        }
+      }
+    }
+    scheduleMouseChordTimer(now);
+    processButton(source, timeMsec, button, state);
+  }
+
+  void Cursor::flushMouseChordBuffers(uint32_t now, uint32_t timeMsec) {
+    // Replay one at a time; dispatch may synchronously change the input state.
+    for (;;) {
+      MouseChordDevice* selected = nullptr;
+      size_t selectedIndex = 0;
+      for (auto& device : m_mouseChordDevices) {
+        for (size_t i = 0; i < device.buttons.size(); ++i) {
+          const auto bit = MouseChordMask{1} << i;
+          const auto& deferred = device.buttons[i];
+          if ((device.state.pending & bit) == 0 || !mouseChordDeadlineReached(now, deferred.deadline)) {
+            continue;
+          }
+          const bool overviewActive = m_server->overview() != nullptr && m_server->overview()->active();
+          if (deferred.focusedSurface != m_server->seat()->wlr()->pointer_state.focused_surface
+              || deferred.overviewActive != overviewActive) {
+            // Do not turn a delayed game click into a click on a new client
+            // or an overview control after focus has changed.
+            device.state.discard(bit);
+            continue;
+          }
+          if (selected == nullptr) {
+            selected = &device;
+            selectedIndex = i;
+          } else {
+            const auto& current = selected->buttons[selectedIndex];
+            const auto age = now - deferred.deadline;
+            const auto currentAge = now - current.deadline;
+            if (age > currentAge || (age == currentAge && deferred.sequence < current.sequence)) {
+              selected = &device;
+              selectedIndex = i;
+            }
+          }
+        }
+      }
+      if (selected == nullptr) {
+        return;
+      }
+      selected->state.forward(MouseChordMask{1} << selectedIndex);
+      const auto source = selected->source;
+      const auto button = selected->buttons[selectedIndex].button;
+      processButton(source, timeMsec, button, WL_POINTER_BUTTON_STATE_PRESSED);
+    }
+  }
+
+  void Cursor::scheduleMouseChordTimer(uint32_t now) {
+    if (m_mouseChordTimer == nullptr) {
+      return;
+    }
+    int delay = 0;
+    for (const auto& device : m_mouseChordDevices) {
+      for (size_t i = 0; i < device.buttons.size(); ++i) {
+        if ((device.state.pending & (MouseChordMask{1} << i)) == 0) {
+          continue;
+        }
+        const int remaining = std::max(1, static_cast<int32_t>(device.buttons[i].deadline - now));
+        delay = delay == 0 ? remaining : std::min(delay, remaining);
+      }
+    }
+    if (wl_event_source_timer_update(m_mouseChordTimer, delay) < 0 && delay != 0) {
+      // Fail open if the timer cannot be armed: do not leave input stuck.
+      wl_event_source_remove(m_mouseChordTimer);
+      m_mouseChordTimer = nullptr;
+      flushMouseChordBuffers(now + 1000, now);
+      wlr_seat_pointer_notify_frame(m_server->seat()->wlr());
+    }
+  }
+
+  int Cursor::onMouseChordTimer(void* data) {
+    auto* cursor = static_cast<Cursor*>(data);
+    const uint32_t now = monotonicMsec();
+    cursor->flushMouseChordBuffers(now, now);
+    cursor->scheduleMouseChordTimer(now);
+    wlr_seat_pointer_notify_frame(cursor->m_server->seat()->wlr());
+    return 0;
+  }
+
+  void Cursor::cancelMouseChordBuffers() {
+    for (auto& device : m_mouseChordDevices) {
+      device.state.cancel();
+    }
+    std::erase_if(m_mouseChordDevices, [](const auto& device) { return device.state.idle(); });
+    scheduleMouseChordTimer(monotonicMsec());
+  }
+
+  void Cursor::forgetMouseChordDevice(const void* source) {
+    const auto it = std::ranges::find_if(
+        m_mouseChordDevices, [source](const auto& device) { return device.source == source; }
+    );
+    if (it == m_mouseChordDevices.end()) {
+      return;
+    }
+    const MouseChordDevice device = *it;
+    m_mouseChordDevices.erase(it);
+    const uint32_t now = monotonicMsec();
+    scheduleMouseChordTimer(now);
+    // Discard pending/consumed presses; only previously dispatched presses
+    // need a matching release on unplug.
+    const auto forwarded = device.state.held & ~(device.state.pending | device.state.consumed);
+    for (size_t i = 0; i < device.buttons.size(); ++i) {
+      if ((forwarded & (MouseChordMask{1} << i)) != 0) {
+        dispatchButton(source, now, device.buttons[i].button, WL_POINTER_BUTTON_STATE_RELEASED);
+      }
+    }
+    if (forwarded != 0) {
+      wlr_seat_pointer_notify_frame(m_server->seat()->wlr());
     }
   }
 

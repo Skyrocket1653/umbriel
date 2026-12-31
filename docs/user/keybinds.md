@@ -64,11 +64,48 @@ Modifier-only binds are release bindings that are cancelled by other key, button
 - Wheel: `WheelUp`, `WheelDown`, `WheelLeft`, `WheelRight`
 - Mouse: `MouseLeft`, `MouseRight`, `MouseMiddle`, `MouseBack`, `MouseForward`
 
-Mouse and wheel binds require at least one modifier:
+Ordinary single-button mouse and wheel binds require at least one modifier:
 
 ```toml
 "Mod+MouseMiddle" = "layout-scroll-drag"
 ```
+
+## Explicit mouse chords
+
+Keyboard modifiers may optionally be enclosed individually, for example `[Mod]+[Ctrl]+E`.
+Existing `Mod+Ctrl+E` bindings remain valid. Multi-button mouse chords must identify
+held buttons explicitly: `[MouseLeft]` is unbuffered, `{MouseMiddle}` marks a
+buffered button. At most one ordinary, unenclosed button may appear in an explicit
+chord. Duplicate buttons, multiple inputs inside a single enclosure, bare
+multi-button chords, and buffered keyboard inputs are rejected with a warning.
+
+```toml
+"[MouseLeft]+[MouseRight]+{MouseMiddle}" = { action = "overview-toggle", allow_when_inhibited = true, repeat = false }
+"[MouseLeft]+[MouseRight]+{MouseBack}+{MouseForward}" = { action = "overview-toggle", chord_buffer_ms = 8 }
+"[Mod]+[MouseLeft]+MouseRight" = "overview-toggle"
+```
+
+All required mouse buttons must be simultaneously held on the same pointer;
+the final press completes the chord, regardless of press order. Keyboard modifiers
+must be held at completion. The action fires once until all participating mouse
+buttons have been released. These chords support press actions only; release
+actions and the single-button `layout-scroll-drag` action remain available through
+ordinary bindings. Explicit chords respect `allow_when_inhibited` and
+`allow_when_locked`.
+
+Buffering defaults to 5 ms for braces, and zero otherwise. The optional
+`chord_buffer_ms` accepts 0–1000 ms, with 0 disabling buffering. If a duration
+is specified without braces, all participating mouse buttons are buffered.
+When several eligible chords buffer the same button, the longest duration wins.
+A completed chord consumes its final press and any participating presses still
+buffered, as well as their releases. A press that has already reached an
+application retains its release. On timeout, or on a quick release that did not
+complete a chord, buffered input enters the normal pointer dispatch path.
+Pending clicks are discarded if pointer focus or overview ownership has changed,
+and on lock/capture transitions, so a delayed click cannot target a new client.
+The delay is not a deadline for completing the chord. Unbuffered buttons have no
+added waiting interval; applications may see earlier unbuffered or expired
+presses before the chord completes.
 
 ## Consumed input
 

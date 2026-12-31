@@ -1,0 +1,165 @@
+#include "input/mouse_chord.h"
+#include "check.h"
+
+#include <algorithm>
+#include <array>
+
+using namespace umbriel;
+
+namespace {
+  constexpr auto left = mouseChordBit(BTN_LEFT);
+  constexpr auto right = mouseChordBit(BTN_RIGHT);
+  constexpr auto middle = mouseChordBit(BTN_MIDDLE);
+  constexpr auto chord = left | right | middle;
+}
+
+UMBRIEL_TEST(chordCompletesInEveryPressOrder) {
+  std::array<MouseChordMask, 3> order{left, right, middle};
+  int permutations = 0;
+  do {
+    MouseChordState state;
+    for (size_t i = 0; i < order.size(); ++i) {
+      CHECK(state.press(order[i]));
+      CHECK_EQ(state.matches(chord, order[i]), i == 2);
+      if (i < 2 && order[i] == middle) {
+        state.defer(middle);
+      }
+    }
+    state.complete(chord, order.back());
+    CHECK_EQ(state.pending, MouseChordMask{0});
+    CHECK_EQ(state.release(middle), MouseChordState::Release::Consume);
+    for (const auto bit : {left, right}) {
+      CHECK_EQ(state.release(bit), bit == order.back() ? MouseChordState::Release::Consume
+                                                       : MouseChordState::Release::Forward);
+    }
+    CHECK(state.idle());
+    ++permutations;
+  } while (std::next_permutation(order.begin(), order.end()));
+  CHECK_EQ(permutations, 6);
+}
+
+UMBRIEL_TEST(fourButtonChordSupportsAllPressOrdersAndTwoBuffers) {
+  constexpr auto back = mouseChordBit(BTN_SIDE);
+  constexpr auto forward = mouseChordBit(BTN_EXTRA);
+  constexpr auto four = left | right | back | forward;
+  constexpr auto buffered = back | forward;
+  std::array<MouseChordMask, 4> order{left, right, back, forward};
+  int permutations = 0;
+  do {
+    MouseChordState state;
+    for (size_t i = 0; i < order.size(); ++i) {
+      const auto bit = order[i];
+      state.press(bit);
+      CHECK_EQ(state.matches(four, bit), i == 3);
+      if (i < 3 && (bit & buffered) != 0) {
+        state.defer(bit);
+      }
+    }
+    state.complete(four, order.back());
+    CHECK_EQ(state.pending, MouseChordMask{0});
+    for (const auto bit : order) {
+      const bool consumed = (bit & buffered) != 0 || bit == order.back();
+      CHECK_EQ(state.release(bit), consumed ? MouseChordState::Release::Consume : MouseChordState::Release::Forward);
+    }
+    CHECK(state.idle());
+    ++permutations;
+  } while (std::next_permutation(order.begin(), order.end()));
+  CHECK_EQ(permutations, 24);
+}
+
+UMBRIEL_TEST(expiredBufferedPressStillParticipatesAndReceivesRelease) {
+  MouseChordState state;
+  state.press(middle);
+  state.defer(middle);
+  state.forward(middle);
+  state.press(left);
+  state.press(right);
+  CHECK(state.matches(chord, right));
+  state.complete(chord, right);
+  CHECK_EQ(state.release(middle), MouseChordState::Release::Forward);
+  CHECK_EQ(state.release(left), MouseChordState::Release::Forward);
+  CHECK_EQ(state.release(right), MouseChordState::Release::Consume);
+}
+
+UMBRIEL_TEST(quickUnboundTapReplaysPressBeforeRelease) {
+  MouseChordState state;
+  state.press(middle);
+  state.defer(middle);
+  CHECK_EQ(state.release(middle), MouseChordState::Release::Replay);
+  CHECK(state.idle());
+}
+
+UMBRIEL_TEST(chordLatchesUntilAllItsButtonsAreReleased) {
+  MouseChordState state;
+  state.press(left);
+  state.press(right);
+  state.press(middle);
+  state.complete(chord, middle);
+  CHECK(!state.press(middle));
+  CHECK_EQ(state.release(middle), MouseChordState::Release::Consume);
+  state.press(middle);
+  CHECK(!state.matches(chord, middle));
+  state.release(left);
+  state.release(right);
+  state.release(middle);
+  CHECK(state.idle());
+  state.press(left);
+  state.press(right);
+  state.press(middle);
+  CHECK(state.matches(chord, middle));
+}
+
+UMBRIEL_TEST(cancelDropsPendingPressAndDoesNotMatchStaleHeldButtons) {
+  MouseChordState state;
+  state.press(left);
+  state.press(middle);
+  state.defer(middle);
+  state.cancel();
+  CHECK_EQ(state.pending, MouseChordMask{0});
+  state.press(right);
+  CHECK(!state.matches(chord, right));
+  CHECK_EQ(state.release(middle), MouseChordState::Release::Consume);
+  CHECK_EQ(state.release(left), MouseChordState::Release::Forward);
+  CHECK_EQ(state.release(right), MouseChordState::Release::Forward);
+  CHECK(state.idle());
+}
+
+UMBRIEL_TEST(devicesAndUnrelatedBufferedButtonsAreIndependent) {
+  MouseChordState first, second;
+  first.press(left);
+  second.press(right);
+  first.press(middle);
+  first.defer(middle);
+  CHECK(!first.matches(chord, middle));
+  CHECK(!second.matches(chord, right));
+  const auto extra = mouseChordBit(BTN_EXTRA);
+  first.press(extra);
+  first.defer(extra);
+  first.press(right);
+  first.complete(chord, right);
+  CHECK_EQ(first.pending, extra);
+  CHECK_EQ(first.release(extra), MouseChordState::Release::Replay);
+  CHECK_EQ(mouseChordBit(BTN_BACK), mouseChordBit(BTN_SIDE));
+  CHECK_EQ(mouseChordBit(BTN_FORWARD), mouseChordBit(BTN_EXTRA));
+  CHECK_EQ(mouseChordBit(BTN_TASK), MouseChordMask{0});
+}
+
+UMBRIEL_TEST(discardedDeferredPressKeepsItsPairedReleaseConsumed) {
+  MouseChordState state;
+  state.press(middle);
+  state.defer(middle);
+  state.discard(middle);
+  CHECK_EQ(state.pending, MouseChordMask{0});
+  CHECK_EQ(state.release(middle), MouseChordState::Release::Consume);
+  CHECK(state.idle());
+}
+
+UMBRIEL_TEST(timerDeadlineSurvivesTimestampWrap) {
+  CHECK(!mouseChordDeadlineReached(100, 105));
+  CHECK(mouseChordDeadlineReached(105, 105));
+  CHECK(mouseChordDeadlineReached(106, 105));
+  CHECK(!mouseChordDeadlineReached(0xfffffffeU, 2));
+  CHECK(mouseChordDeadlineReached(2, 2));
+}
+
+int main() { return RUN_TESTS(); }
