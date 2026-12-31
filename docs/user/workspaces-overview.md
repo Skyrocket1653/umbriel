@@ -62,12 +62,16 @@ nothing. Clicking and releasing on different buttons cancels the action; the con
 to the output's usable area, clamped within it. `button_size`, `gap` and `margin` are logical pixels.
 The controls use existing title-bar background and primary text colors, with no new palette required.
 
-The fullscreen focus ring uses `colors.accent_primary`, the configured border width, and outside chalk borders when configured, without configuring or
-decorating the actual fullscreen window. Both sides of the workspace band gain padding along the workspace axis:
-the scaled sum of the layout gap and border width, bounded by one quarter of the inter-workspace gap on each
-side. The padding and ring disappear as the overview closes. Wallpaper retains its original preview scale and
-the extra padding is filled by the workspace background. Set `fullscreen_focus_border = false` to restore the
-unextended bands.
+Fullscreen cards can round while entering the workspace overview, returning to square
+on exit. They obey `appearance.corner_clip`. The `content` mode clips only the mirror, while `border`
+leaves the entire client rectangular and rounds an exterior ring. In border mode unfocused fullscreen previews also
+get their unfocused frame when space permits; the active one uses `colors.accent_primary` or the configured outside
+chalk pattern. Actual fullscreen geometry is unchanged. The configured minimum frame width is scaled with the zoom;
+if the inter-workspace gap is too small, the preview radius is reduced, and the ring width is capped by the available
+padding. Both sides of the workspace band gain padding along the workspace axis using the scaled layout gap and
+effective global border width, capped at one quarter of the inter-workspace gap per side. Wallpaper retains its
+original preview scale and the extra padding is filled by the workspace background. Set
+`fullscreen_focus_border = false` for unextended bands (no exterior fullscreen-preview ring in border mode).
 
 ### Open and navigate
 

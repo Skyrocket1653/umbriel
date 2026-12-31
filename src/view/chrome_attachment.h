@@ -1,5 +1,7 @@
 #pragma once
 
+#include "view/corner_clip.h"
+
 #include <memory>
 
 struct wlr_scene_tree;
@@ -16,6 +18,7 @@ namespace umbriel {
     int borderInset = 0;
     // Resolved window corner radius, including a per-window override.
     int cornerRadius = 0;
+    CornerClip cornerClip = CornerClip::Content;
     int titleBarHeight = 0;
     // Scale of the output presenting the view, for chrome that renders text.
     float scale = 1.0F;

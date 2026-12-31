@@ -91,4 +91,17 @@ UMBRIEL_TEST(negativePaddingIsClampedToZero) {
   CHECK_EQ(negative.hole.width, plain.hole.width);
 }
 
+UMBRIEL_TEST(borderOnlyRingLeavesSquareHole) {
+  const auto widths = umbriel::cornerFrameWidths(14, 2, 3, umbriel::CornerClip::Border);
+  const auto ring = makeBorderRing(200, 120, 14, widths.inner, widths.outer, 0, umbriel::CornerClip::Border);
+  CHECK_EQ(ring.hole.width, 200);
+  CHECK_EQ(ring.hole.height, 120);
+  CHECK_EQ(static_cast<int>(ring.inner.top_left), 0);
+  CHECK_EQ(static_cast<int>(ring.outer.top_left), 14);
+  CHECK_EQ(static_cast<int>(ring.seam.top_left), 11);
+  const auto constrained = makeBorderRing(200, 120, 14, 1, 0, 0, umbriel::CornerClip::Border);
+  CHECK_EQ(static_cast<int>(constrained.inner.top_left), 0);
+  CHECK(static_cast<int>(constrained.outer.top_left) < 14);
+}
+
 int main() { return RUN_TESTS(); }
