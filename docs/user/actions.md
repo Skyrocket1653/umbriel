@@ -243,7 +243,10 @@ Names, `--index` positions, `--create`, and `--pull` are described in [Workspace
 | `window-move-to-workspace-silent <name> [--create] \| --index <1-64> [--output <output>]` | Move the focused window to the selected workspace silently |
 | `window-move-to-workspace-silent-next`                                                    | Move the focused window to the next workspace silently     |
 | `window-move-to-workspace-silent-previous`                                                | Move the focused window to the previous workspace silently |
+| `window-move-to-new-workspace-above` | Insert and move the focused window to the preceding workspace |
+| `window-move-to-new-workspace-below` | Insert and move the focused window to the following workspace |
 | `workspace-arrange <scrolling\|dwindle\|master>`                                          | Arrange stacking windows with a temporary layout           |
+| `workspace-delete` | Delete the active empty anonymous workspace |
 | `workspace-insert-above`                                                                 | Insert and focus a workspace above the active one          |
 | `workspace-insert-below`                                                                 | Insert and focus a workspace below the active one          |
 | `workspace-move-down`                                                                     | Move the focused workspace down the list                   |
