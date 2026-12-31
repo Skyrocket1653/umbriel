@@ -964,8 +964,10 @@ namespace umbriel {
       struct Overview {
         // Composited over the desktop background while the overview is visible.
         std::array<float, 4> backgroundTint{0.0627451F, 0.0627451F, 0.0784314F, 0.1882353F};
-        // Rounded background behind each workspace; alpha controls opacity.
+        // Workspace band color. Explicitly configuring it also sets the real desktop base;
+        // the built-in translucent preview tint alone must not change an unconfigured desktop.
         std::array<float, 4> workspaceBackground{0.0F, 0.0F, 0.0F, 0.2666667F};
+        bool workspaceBackgroundExplicit = false;
         std::array<float, 4> badge{0.4784314F, 0.6392157F, 1.0F, 1.0F};
         bool operator==(const Overview&) const = default;
       } overview;

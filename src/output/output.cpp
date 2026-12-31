@@ -271,6 +271,17 @@ namespace umbriel {
     m_server->resolveOutputEffect(*this);
     applyOutputEffects();
 
+    // A real desktop workspace has the same solid base as its overview band.
+    // Keep it below layer-shell wallpapers, independent of the global backdrop.
+    const float clear[4] = {};
+    m_workspaceBackground = wlr_scene_rect_create(
+        m_server->sceneRoots().tree(SceneRoot::ShellBackground), 0, 0, clear
+    );
+    if (m_workspaceBackground != nullptr) {
+      m_workspaceBackground->accepts_input = false;
+      wlr_scene_node_lower_to_bottom(&m_workspaceBackground->node);
+    }
+
     for (uint32_t layer = 0; layer < kLayerCount; ++layer) {
       m_layerTrees[layer] = wlr_scene_tree_create(m_server->sceneRoots().shellLayer(layer));
       m_layerPopupTrees[layer] = wlr_scene_tree_create(m_server->sceneRoots().shellLayer(layer));
@@ -1614,6 +1625,7 @@ namespace umbriel {
     } else {
       wlr_output_layout_remove(m_server->outputLayout(), m_output);
     }
+    updateWorkspaceBackground();
     applyOutputEffects();
     markDirty(Dirty::LayerArrange | Dirty::Banner);
     if (m_server->sessionLocked()) {
@@ -1646,6 +1658,7 @@ namespace umbriel {
     } else {
       wlr_output_layout_remove(m_server->outputLayout(), m_output);
     }
+    updateWorkspaceBackground();
     applyOutputEffects();
     handleExternalConfigChange();
     kLog.info(
@@ -1844,6 +1857,10 @@ namespace umbriel {
     // Workspace destructors reparent leftover views onto the server trees, so the group has to go before the roots it
     // hangs under.
     m_workspaceGroup.reset();
+    if (m_workspaceBackground != nullptr) {
+      wlr_scene_node_destroy(&m_workspaceBackground->node);
+      m_workspaceBackground = nullptr;
+    }
     for (wlr_scene_tree*& layerTree : m_layerTrees) {
       if (layerTree != nullptr) {
         wlr_scene_node_destroy(&layerTree->node);
@@ -1905,7 +1922,27 @@ namespace umbriel {
     }
   }
 
+  void Output::updateWorkspaceBackground() {
+    if (m_workspaceBackground == nullptr) {
+      return;
+    }
+    const wlr_box box = layoutBox();
+    const auto& color = config().colors.overview.workspaceBackground;
+    const bool shown = config().colors.overview.workspaceBackgroundExplicit && desktopEnabled()
+        && wlr_output_layout_get(m_server->outputLayout(), m_output) != nullptr
+        && box.width > 0 && box.height > 0 && color[3] > 0.0F;
+    wlr_scene_node_set_enabled(&m_workspaceBackground->node, shown);
+    if (shown) {
+      wlr_scene_node_set_position(&m_workspaceBackground->node, box.x, box.y);
+      wlr_scene_rect_set_size(m_workspaceBackground, box.width, box.height);
+      float premultipliedColor[4];
+      premultiplied(premultipliedColor, color, 1.0F);
+      wlr_scene_rect_set_color(m_workspaceBackground, premultipliedColor);
+    }
+  }
+
   void Output::arrangeLayers() {
+    updateWorkspaceBackground();
     wlr_box outputArea{};
     wlr_output_effective_resolution(m_output, &outputArea.width, &outputArea.height);
     if (outputArea.width <= 0 || outputArea.height <= 0) {
