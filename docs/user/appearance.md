@@ -63,7 +63,7 @@ badge = "#7AA3FFFF"
 | Key                    | Description                                |
 | ---------------------- | ------------------------------------------ |
 | `background_tint`      | Tint over the desktop behind the overview. |
-| `workspace_background` | Background behind each workspace preview.  |
+| `workspace_background` | Base color of workspace bands; when configured explicitly, also the focused desktop base beneath wallpaper. |
 | `badge`                | Shortcut badge color.                      |
 
 See [Workspace overview](workspaces-overview.md#settings-and-behavior) and [Spread overview](spread-overview.md) for overview behavior.

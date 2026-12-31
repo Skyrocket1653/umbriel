@@ -6,6 +6,8 @@ set -euo pipefail
 readonly LAYER="${UMBRIEL_LAYER_CLIENT:-./build-debug/tests/layer-client}"
 readonly LAYER_LOG="$UMBRIEL_RUNTIME_DIR/wallpaper-background.log"
 readonly BOTTOM_LOG="$UMBRIEL_RUNTIME_DIR/wallpaper-bottom.log"
+readonly FOCUSED_BEFORE="$UMBRIEL_RUNTIME_DIR/workspace-solid-before.png"
+readonly FOCUSED_AFTER="$UMBRIEL_RUNTIME_DIR/workspace-solid-after.png"
 readonly NO_WALLPAPER="$UMBRIEL_RUNTIME_DIR/overview-solid-workspace-band.png"
 readonly MIRRORED="$UMBRIEL_RUNTIME_DIR/overview-wallpaper-on.png"
 readonly FLAT="$UMBRIEL_RUNTIME_DIR/overview-wallpaper-off.png"
@@ -37,8 +39,8 @@ EOF
 cp "$BASE_CONFIG" "$UMBRIEL_CONFIG"
 "$UMBRIEL" msg config-reload > /dev/null
 
-# The layer client fills a full-output background surface with 0xFF5577AA, and a 200x200 top-left bottom-layer surface
-# with 0xFF00FF00.
+# The layer client fills a full-output background with four asymmetric color quadrants,
+# and a 200x200 top-left bottom-layer surface with 0xFF00FF00.
 start_layer() {
   local log=$1
   shift
@@ -72,6 +74,9 @@ assert_rgb() {
 # With no desktop surfaces, the solid workspace band must reach the output edges while the gaps
 # above and below preserve the configured backdrop. This catches accidental coupling of the fill
 # to the mirror tree or the desktop preview width.
+"$UMBRIEL" settle
+grim "$FOCUSED_BEFORE"
+assert_rgb "workspace color before overview" "$FOCUSED_BEFORE" 8 40 255 0 0
 "$UMBRIEL" msg overview-open > /dev/null
 "$UMBRIEL" settle
 grim "$NO_WALLPAPER"
@@ -82,20 +87,24 @@ assert_rgb "solid workspace center" "$NO_WALLPAPER" 632 352 255 0 0
 assert_rgb "solid workspace right" "$NO_WALLPAPER" 1256 352 255 0 0
 assert_rgb "backdrop above workspace" "$NO_WALLPAPER" 8 40 17 17 17
 assert_rgb "backdrop below workspace" "$NO_WALLPAPER" 1256 650 17 17 17
+grim "$FOCUSED_AFTER"
+assert_rgb "workspace color after focusing workspace" "$FOCUSED_AFTER" 8 40 255 0 0
+assert_rgb "workspace center after focusing workspace" "$FOCUSED_AFTER" 632 352 255 0 0
 
-start_layer "$LAYER_LOG" HEADLESS-1 0
+start_layer "$LAYER_LOG" HEADLESS-1 0 patterned-wallpaper
 start_layer "$BOTTOM_LOG" HEADLESS-1 0 bottom-layer
 
 "$UMBRIEL" msg overview-open > /dev/null
 "$UMBRIEL" settle
 grim "$MIRRORED"
 "$UMBRIEL" msg overview-close > /dev/null
-assert_rgb "wallpaper mirrored" "$MIRRORED" 632 352 85 119 170
-assert_rgb "wallpaper reaches left edge" "$MIRRORED" 8 352 85 119 170
-assert_rgb "wallpaper reaches right edge" "$MIRRORED" 1256 352 85 119 170
+assert_rgb "wallpaper mirrored at original preview zoom" "$MIRRORED" 600 320 85 119 170
+assert_rgb "left edge repeats wallpaper right half" "$MIRRORED" 8 320 255 170 0
+assert_rgb "right edge repeats wallpaper left half" "$MIRRORED" 1256 320 85 119 170
+assert_rgb "wallpaper does not bleed into backdrop" "$MIRRORED" 600 40 17 17 17
 assert_rgb "bottom layer mirrored" "$MIRRORED" 344 204 0 255 0
-# The real bottom layer is hidden while its copies stand in, so its own corner shows the wallpaper.
-assert_rgb "bottom layer hidden" "$MIRRORED" 40 40 85 119 170
+# The real bottom layer is hidden while its copies stand in, and the gap shows only backdrop.
+assert_rgb "bottom layer hidden" "$MIRRORED" 40 40 17 17 17
 
 { cat "$BASE_CONFIG"; printf 'workspace_wallpaper = false\n'; } > "$UMBRIEL_CONFIG"
 "$UMBRIEL" msg config-reload > /dev/null
@@ -134,12 +143,12 @@ grim "$HORIZONTAL"
 # own top-left corner as a 100x100 square, which is where the copies become traceable.
 assert_rgb "active bottom layer mirrored" "$HORIZONTAL" 344 204 0 255 0
 assert_rgb "adjacent bottom layer mirrored" "$HORIZONTAL" 1060 210 0 255 0
-assert_rgb "wallpaper reaches bottom edge" "$HORIZONTAL" 632 696 85 119 170
-assert_rgb "wallpaper reaches top edge" "$HORIZONTAL" 632 8 85 119 170
+assert_rgb "bottom edge repeats wallpaper upper half" "$HORIZONTAL" 600 696 85 119 170
+assert_rgb "top edge repeats wallpaper lower half" "$HORIZONTAL" 600 8 170 85 204
 # Nothing steps along Y: where a vertically stacked second preview would have put its copy, the wallpaper is all there
 # is. The real bottom layer is still hidden while the copies stand in.
 assert_rgb "no bottom layer copy below" "$HORIZONTAL" 360 630 85 119 170
-assert_rgb "bottom layer hidden" "$HORIZONTAL" 40 40 85 119 170
+assert_rgb "bottom layer hidden" "$HORIZONTAL" 40 40 17 17 17
 
 # With the mirrors off, each preview shows the flat fill across its full background band: the adjacent
 # fill sits to the right, and it stops at the gap rather than bleeding across it.
@@ -150,9 +159,9 @@ write_horizontal_config false
 grim "$HORIZONTAL_FLAT"
 assert_rgb "active fill" "$HORIZONTAL_FLAT" 632 352 255 0 0
 assert_rgb "adjacent fill beside" "$HORIZONTAL_FLAT" 1100 352 255 0 0
-assert_rgb "gap between previews" "$HORIZONTAL_FLAT" 990 352 85 119 170
+assert_rgb "gap between previews" "$HORIZONTAL_FLAT" 990 352 17 17 17
 assert_rgb "active fill reaches bottom edge" "$HORIZONTAL_FLAT" 632 696 255 0 0
 assert_rgb "active fill reaches top edge" "$HORIZONTAL_FLAT" 632 8 255 0 0
-assert_rgb "gap extends to bottom edge" "$HORIZONTAL_FLAT" 990 696 85 119 170
+assert_rgb "gap extends to bottom edge" "$HORIZONTAL_FLAT" 990 696 17 17 17
 
 echo "workspace previews mirror the background- and bottom-layer surfaces, and fall back to the flat fill when disabled"
