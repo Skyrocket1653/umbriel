@@ -1,4 +1,5 @@
 #pragma once
+#include "view/corner_clip.h"
 
 // clang-format off
 // See keybind_parse.cpp: <cmath> must precede the wayland chain.
@@ -29,6 +30,9 @@ namespace umbriel {
 
   // `padding` is transparent space around the ring that a border effect may paint into.
   BorderRing
-  makeBorderRing(int contentWidth, int contentHeight, int outerRadius, int innerWidth, int outerWidth, int padding = 0);
+  makeBorderRing(
+      int contentWidth, int contentHeight, int outerRadius, int innerWidth, int outerWidth, int padding = 0,
+      CornerClip clip = CornerClip::Content
+  );
 
 } // namespace umbriel

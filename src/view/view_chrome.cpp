@@ -174,7 +174,8 @@ namespace umbriel {
   int View::borderInset() const { return decorated() ? m_decoration.totalBorderWidth() : 0; }
 
   int View::surfaceRadius() const {
-    return decorated() && !scheduledFullscreen() ? nestedRadius(m_decoration.cornerRadius(), borderInset()) : 0;
+    return decorated() && !scheduledFullscreen() && m_decoration.cornerClip() == CornerClip::Content
+        ? nestedRadius(m_decoration.cornerRadius(), borderInset()) : 0;
   }
 
   int View::opaqueBorderInset() const {
@@ -732,6 +733,7 @@ namespace umbriel {
         .contentHeight = contentHeight,
         .borderInset = borderInset(),
         .cornerRadius = m_maximizedToEdges ? 0 : decorationCornerRadius(),
+        .cornerClip = decorationCornerClip(),
         .titleBarHeight = titleBarHeight(),
         .scale = output != nullptr ? output->wlr()->scale : 1.0F,
         .suppressed = !m_mapped || scheduledFullscreen() || currentFullscreen(),
