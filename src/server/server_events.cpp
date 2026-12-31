@@ -869,7 +869,13 @@ namespace umbriel {
     wlr_scene_rect_set_color(m_backdrop, config().colors.backdrop.data());
     wlr_scene_rect_set_size(m_backdrop, layoutBox.width, layoutBox.height);
     wlr_scene_node_set_position(&m_backdrop->node, layoutBox.x, layoutBox.y);
+    if (m_overviewBackdrop != nullptr) {
+      wlr_scene_rect_set_color(m_overviewBackdrop, config().colors.backdrop.data());
+      wlr_scene_rect_set_size(m_overviewBackdrop, layoutBox.width, layoutBox.height);
+      wlr_scene_node_set_position(&m_overviewBackdrop->node, layoutBox.x, layoutBox.y);
+    }
     for (const auto& output : m_outputs) {
+      output->updateWorkspaceBackground();
       output->markBlurBackgroundDirty();
     }
   }
