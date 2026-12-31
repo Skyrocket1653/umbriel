@@ -1513,15 +1513,26 @@ namespace umbriel {
                                    static_cast<double>(full.width), static_cast<double>(full.height)
                                }
     );
+    // The solid workspace color owns the entire band in output coordinates. It is not part of the
+    // wallpaper's clipped and transformed mirror tree, and does not change the backdrop or the gaps.
     layoutWorkspaceBackground(
-        background.fill, local, radius, tint(config().colors.overview.workspaceBackground, m_progress)
+        background.fill, full, radius, tint(config().colors.overview.workspaceBackground, m_progress)
     );
+    if (background.fill != nullptr) {
+      presentPreviewNode(
+          &background.fill->node, full,
+          presented != nullptr ? *presented
+                               : wlr_fbox{
+                                     static_cast<double>(full.x), static_cast<double>(full.y),
+                                     static_cast<double>(full.width), static_cast<double>(full.height)
+                                 }
+      );
+    }
+    // Only the optional desktop mirrors need a viewport clip. Clear it when no mirrors exist.
+    wlr_scene_tree_set_clip(background.content, background.mirrors.empty() ? nullptr : &local);
     if (background.mirrors.empty()) {
       return;
     }
-    // The preview is the viewport onto the mirrored stack: a partially anchored surface must not reach into the
-    // gap between previews.
-    wlr_scene_tree_set_clip(background.content, &local);
     for (const auto& mirror : background.mirrors) {
       wlr_box box{};
       const bool visible = desktopSourceBox(*mirror->source, box);
@@ -1705,7 +1716,11 @@ namespace umbriel {
       return {};
     }
     const std::array<float, 4> color = tint(config().colors.overview.workspaceBackground, m_progress);
-    background.fill = wlr_scene_rect_create(background.content, 1, 1, color.data());
+    background.fill = wlr_scene_rect_create(background.tree, 1, 1, color.data());
+    if (background.fill != nullptr) {
+      // Keep the fill above the shadow and below any mirrored wallpaper or bottom-layer surfaces.
+      wlr_scene_node_place_below(&background.fill->node, &background.content->node);
+    }
     createRowMirrors(state, background);
     return background;
   }
