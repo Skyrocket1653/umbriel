@@ -38,6 +38,7 @@ namespace umbriel {
     int borderWidth() const { return m_borderWidth; }
     int outerBorderWidth() const { return m_outerBorderWidth; }
     int cornerRadius() const { return m_cornerRadius; }
+    CornerClip cornerClip() const { return m_cornerClip; }
     int totalBorderWidth() const { return m_borderWidth + m_outerBorderWidth; }
     // Transparent margin a border effect paints into. True when it changed.
     bool setBorderPadding(int padding);
@@ -95,9 +96,10 @@ namespace umbriel {
     wlr_scene_tree* m_borderTree = nullptr;
     wlr_scene_border* m_border = nullptr;
     Config::Colors::Border m_borderColors = config().colors.border;
-    int m_borderWidth = config().appearance.borderWidth;
-    int m_outerBorderWidth = config().appearance.outerBorderWidth;
+    int m_borderWidth = config().appearance.frameWidths().inner;
+    int m_outerBorderWidth = config().appearance.frameWidths().outer;
     int m_cornerRadius = config().appearance.cornerRadius;
+    CornerClip m_cornerClip = config().appearance.cornerClip;
     int m_borderPadding = 0;
     std::optional<bool> m_ruleShadow;
     SurfaceBlur m_blur;
