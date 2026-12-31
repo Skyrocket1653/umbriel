@@ -438,7 +438,7 @@ namespace umbriel {
       return 0.0;
     }
     return overviewBandPadding(
-        metrics.gap, metrics.zoom, settledZoom(), config().layout.gap, config().appearance.borderWidth
+        metrics.gap, metrics.zoom, settledZoom(), config().layout.gap, config().appearance.totalBorderWidth()
     );
   }
 
@@ -558,17 +558,42 @@ namespace umbriel {
     const int outerBorderWidth = view->decorationOuterBorderWidth();
     const int total = borderWidth + outerBorderWidth;
     const bool decorated = !view->currentFullscreen() && !view->maximizedToEdges();
+    const CornerClip clip = view->decorationCornerClip();
+    const bool preserveContent = clip == CornerClip::Border;
     const int scaledRadius = static_cast<int>(std::lround(view->decorationCornerRadius() * z));
-    const int outerRadius = decorated ? scaledRadius : 0;
     const auto scaledWidth = [z](int width) {
       return width > 0 ? std::max(1, static_cast<int>(std::lround(width * z))) : 0;
     };
-    const int innerWidth = scaledWidth(borderWidth);
-    const int outerWidth = scaledWidth(outerBorderWidth);
-    const int surfaceRadius = nestedRadius(outerRadius, innerWidth + outerWidth);
     const auto& rule = view->resolvedRules();
     const auto style = rule.borderStyle.value_or(BorderStyle::Solid);
     const bool inset = rule.borderPlacement == BorderPlacement::Inset;
+    const auto& appearance = config().appearance;
+    const double progress = std::clamp(m_progress, 0.0, 1.0);
+    // Keep real fullscreen square during the opening/closing endpoints. The mirror can round
+    // independently without a client configure; the exterior frame mode never masks its rectangular content.
+    const bool edgePreview = view->currentFullscreen() && !m_spread;
+    const int edgeRadius = edgePreview ? static_cast<int>(std::lround(scaledRadius * progress)) : 0;
+    const int minimumRing = std::max(1, scaledWidth(rule.borderWidth.value_or(appearance.borderWidth)));
+    const int availableRing = std::max(0, static_cast<int>(std::floor(workspaceBandPadding(metrics))));
+    const int ringRadius = preserveContent
+        ? fittingSquareFrameRadius(edgeRadius, std::min(minimumRing, availableRing), availableRing)
+        : edgeRadius;
+    const int desiredRingWidth = preserveContent ? minimumSquareFrameWidth(ringRadius, minimumRing) : minimumRing;
+    const int focusRingWidth = std::min(availableRing, desiredRingWidth);
+    const bool edgeRing = edgePreview && focusRingWidth > 0
+        && (cardIsFocused(card, liveTarget) || (preserveContent && ringRadius > 0));
+    const int outerRadius = decorated ? scaledRadius : edgeRadius;
+    const FrameWidths widths = preserveContent
+        ? cornerFrameWidths(
+            outerRadius,
+            scaledWidth(inset ? appearance.borderWidth : rule.borderWidth.value_or(appearance.borderWidth)),
+            scaledWidth(rule.outerBorderWidth.value_or(appearance.outerBorderWidth)), clip
+          )
+        : FrameWidths{scaledWidth(borderWidth), scaledWidth(outerBorderWidth)};
+    const int innerWidth = widths.inner;
+    const int outerWidth = widths.outer;
+    const int surfaceRadius = preserveContent ? 0
+        : nestedRadius(outerRadius, decorated ? widths.total() : focusRingWidth);
     const int insetWidth = std::min(
         scaledWidth(rule.borderWidth.value_or(config().appearance.borderWidth)), (std::min(contentW, contentH) - 1) / 2
     );
@@ -596,7 +621,7 @@ namespace umbriel {
             card.border,
             makeBorderRing(
                 contentW, contentH + static_cast<int>(std::lround(view->titleBarHeight() * z)), outerRadius, innerWidth,
-                outerWidth, card.borderPadding
+                outerWidth, card.borderPadding, clip
             ),
             innerWidth, outerWidth
         );
@@ -615,26 +640,25 @@ namespace umbriel {
         opaqueBorderWidth = innerWidth + (outerColor[3] >= kOverlapAlpha ? outerWidth : 0);
       }
     }
-    const int focusRingWidth = std::min(
-        static_cast<int>(std::floor(workspaceBandPadding(metrics))),
-        std::max(1, scaledWidth(rule.borderWidth.value_or(config().appearance.borderWidth)))
-    );
-    const bool fullscreenRing = !m_spread && view->currentFullscreen() && cardIsFocused(card, liveTarget)
-        && focusRingWidth > 0;
-    if (fullscreenRing && card.fullscreenFocusBorder == nullptr) {
+    if (edgeRing && card.fullscreenFocusBorder == nullptr) {
       const auto color = tint(config().colors.accentPrimary, 1.0);
       card.fullscreenFocusBorder = wlr_scene_border_create(card.tree, color.data(), color.data());
     }
     if (card.fullscreenFocusBorder != nullptr) {
       auto* ring = card.fullscreenFocusBorder;
-      wlr_scene_node_set_enabled(&ring->node, fullscreenRing);
+      wlr_scene_node_set_enabled(&ring->node, edgeRing);
       updatePreviewBorderPattern(
-          card, *view, *ring, card.fullscreenFocusChalk, fullscreenRing && style == BorderStyle::Chalk && !inset,
-          presentedOpacity * static_cast<float>(std::clamp(m_progress, 0.0, 1.0))
+          card, *view, *ring, card.fullscreenFocusChalk, edgeRing && style == BorderStyle::Chalk && !inset,
+          presentedOpacity * static_cast<float>(progress)
       );
-      if (fullscreenRing) {
-        const auto color = tint(config().colors.accentPrimary, presentedOpacity * m_progress);
-        applyBorderGeometry(ring, makeBorderRing(contentW, contentH, 0, focusRingWidth, 0), focusRingWidth, 0);
+      if (edgeRing) {
+        const auto color = tint(
+            cardIsFocused(card, liveTarget) ? config().colors.accentPrimary : cardBorderColor(card, liveTarget),
+            presentedOpacity * progress
+        );
+        applyBorderGeometry(
+            ring, makeBorderRing(contentW, contentH, ringRadius, focusRingWidth, 0, 0, clip), focusRingWidth, 0
+        );
         wlr_scene_border_set_colors(ring, color.data(), color.data());
       }
     }
@@ -861,16 +885,17 @@ namespace umbriel {
     auto& border = *entry.dialogBorder;
     const int radius = static_cast<int>(std::lround(dialog.decorationCornerRadius() * zoom));
     if (inside) {
-      const auto corners = corner_radii_all(radius);
+      const int insetRadius = dialog.decorationCornerClip() == CornerClip::Border ? 0 : radius;
+      const auto corners = corner_radii_all(insetRadius);
       wlr_scene_border_set_geometry(
           &border, width, height, innerWidth, 0,
           {.area = {innerWidth, innerWidth, width - 2 * innerWidth, height - 2 * innerWidth},
-           .corners = corner_radii_all(std::max(0, radius - innerWidth)), .inside = false},
+           .corners = corner_radii_all(std::max(0, insetRadius - innerWidth)), .inside = false},
           corners, corners
       );
       wlr_scene_node_set_position(&border.node, x, y);
     } else {
-      BorderRing ring = makeBorderRing(width, height, radius, innerWidth, outerWidth);
+      BorderRing ring = makeBorderRing(width, height, radius, innerWidth, outerWidth, 0, dialog.decorationCornerClip());
       ring.box.x += x;
       ring.box.y += y;
       applyBorderGeometry(&border, ring, innerWidth, outerWidth);
@@ -1079,6 +1104,7 @@ namespace umbriel {
         .contentHeight = world.height,
         .borderInset = borderInset,
         .cornerRadius = card.view->maximizedToEdges() ? 0 : card.view->decorationCornerRadius(),
+        .cornerClip = card.view->decorationCornerClip(),
         .titleBarHeight = card.view->titleBarHeight(),
         .scale = output != nullptr ? output->wlr()->scale : 1.0F,
         .suppressed = card.view->currentFullscreen(),
@@ -2149,6 +2175,7 @@ namespace umbriel {
               .outerWidth = card.view->decorationOuterBorderWidth(),
               .cornerRadius = card.view->decorationCornerRadius(),
               .padding = card.borderPadding,
+              .cornerClip = card.view->decorationCornerClip(),
           },
           card.view->presentedOpacity(), borders
       );

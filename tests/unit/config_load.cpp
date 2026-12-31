@@ -1490,6 +1490,20 @@ UMBRIEL_TEST(overviewWorkspaceWallpaperLoads) {
   CHECK(!store.config().overview.workspaceWallpaper);
 }
 
+UMBRIEL_TEST(appearanceCornerClipLoadsAndReservesFrameWidth) {
+  const TempConfig file;
+  ConfigStore& store = umbriel::configStore();
+  store.setRootPath(file.path(), true);
+  file.write("[appearance]\ncorner_radius = 14\nborder_width = 2\n");
+  CHECK(store.reload().success);
+  CHECK_EQ(store.config().appearance.cornerClip, umbriel::CornerClip::Content);
+  CHECK_EQ(store.config().appearance.totalBorderWidth(), 2);
+  file.write("[appearance]\ncorner_radius = 14\nborder_width = 2\ncorner_clip = \"border\"\n");
+  CHECK(store.reload().success);
+  CHECK_EQ(store.config().appearance.cornerClip, umbriel::CornerClip::Border);
+  CHECK_EQ(store.config().appearance.totalBorderWidth(), 6);
+}
+
 UMBRIEL_TEST(overviewNavigationControlsLoad) {
   const TempConfig file;
   ConfigStore& store = umbriel::configStore();
