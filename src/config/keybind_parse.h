@@ -5,6 +5,7 @@
 
 #include "config/effects.h"
 #include "config/window_position.h"
+#include "input/mouse_chord.h"
 #include "layout/layout.h"
 #include "view/window_region.h"
 
@@ -457,7 +458,10 @@ namespace umbriel {
     bool onRelease = false;
     uint32_t keysym = 0;
     WheelDirection wheel = WheelDirection::None;
-    uint32_t mouseButton = 0; // evdev BTN_* code, 0 = not a mouse bind
+    uint32_t mouseButton = 0; // evdev BTN_* code, 0 = not a single mouse bind
+    MouseChordMask mouseChord = 0;
+    MouseChordMask bufferedMouseButtons = 0;
+    int chordBufferMs = 0;
     bool repeat = true;
     bool allowWhenLocked = false;
     bool allowWhenInhibited = false;
