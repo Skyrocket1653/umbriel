@@ -8,6 +8,7 @@ unit_tests = [
   ['swipe-binding', ['unit/swipe_binding.cpp'], []],
   ['motion-activity', ['unit/motion_activity.cpp'], []],
   ['motion-scale', ['unit/motion_scale.cpp'], []],
+  ['mouse-chord', ['unit/mouse_chord.cpp'], []],
   ['mouse-rules', ['unit/mouse_rules.cpp'], []],
   ['overview-preview-geometry', ['unit/overview_preview_geometry.cpp'], [umbriel_core_dep]],
   ['presented-crop', ['unit/presented_crop.cpp'], []],

@@ -381,6 +381,8 @@ namespace umbriel {
     const Keybind* matchKeybind(uint32_t keysym, uint32_t rawKeysym, uint32_t modifiers, bool onRelease = false) const;
     // Mouse matching respects lock permissions but is unaffected by keyboard shortcut inhibition.
     const Keybind* matchMouseBind(uint32_t button, uint32_t modifiers, bool onRelease = false) const;
+    const Keybind* matchMouseChord(const MouseChordState& state, MouseChordMask latest, uint32_t modifiers) const;
+    int mouseChordBufferDelay(MouseChordMask button, uint32_t modifiers) const;
     bool releaseBindAllowed(const Keybind& bind) const;
     PendingReleases& pendingReleases() { return m_pendingReleases; }
     // Dispatch only after the release has been delivered/consumed and its interactive grab has ended. An action that
@@ -708,6 +710,7 @@ namespace umbriel {
       uint32_t keysym = 0;
       WheelDirection wheel{};
       uint32_t mouseButton = 0;
+      MouseChordMask mouseChord = 0;
       std::chrono::steady_clock::time_point lastTriggered;
     };
     std::vector<BindCooldown> m_bindCooldowns;
