@@ -146,7 +146,9 @@ namespace umbriel {
     // The scale previews rest at once open. Gesture travel maps onto the settled layout, so it must not depend on
     // how far the zoom has come.
     static double settledZoom();
-    bool dragging() const { return m_dragCard != nullptr || pointerScrollPressed() || m_spreadDragCard != nullptr; }
+    bool dragging() const {
+      return m_dragCard != nullptr || pointerScrollPressed() || m_spreadDragCard != nullptr || m_navigationControlPress.has_value();
+    }
     bool cardDragging() const { return m_dragCard != nullptr; }
     // Pointer scroll owns motion ahead of a card drag and suspends that card's edge scrolling.
     bool pointerScrollPressed() const { return m_pointerScrollButton != 0; }
@@ -271,6 +273,8 @@ namespace umbriel {
       wlr_scene_tree* surfaceTree = nullptr;
       wlr_scene_rect* shade = nullptr;
       wlr_scene_border* border = nullptr;
+      wlr_scene_border* fullscreenFocusBorder = nullptr;
+      std::unique_ptr<ChalkBorder> fullscreenFocusChalk;
       std::unique_ptr<ChalkBorder> chalkBorder;
       int borderPadding = 0; // effect padding the ring was last laid out with, scaled
       SurfaceBlur blur;
@@ -355,9 +359,25 @@ namespace umbriel {
       double labelScale = 0;
     };
 
+    struct NavigationControlHit {
+      Output* output = nullptr;
+      NavigationDirection direction = NavigationDirection::Up;
+      bool operator==(const NavigationControlHit&) const = default;
+    };
+
+    struct NavigationControlButton {
+      wlr_scene_rect* background = nullptr;
+      wlr_scene_buffer* icon = nullptr;
+      NavigationBox box{};
+      int pixels = 0;
+      std::array<float, 4> color{};
+    };
+
     struct OutputState {
       Output* output = nullptr;
       wlr_scene_tree* tree = nullptr;
+      wlr_scene_tree* navigationControls = nullptr;
+      std::array<NavigationControlButton, 4> navigationButtons{};
       wlr_scene_blur* backgroundBlur = nullptr;
       wlr_scene_rect* backgroundTint = nullptr;
       // Card shadows the real scene draws below every tile, above the workspace backgrounds and below every card.
@@ -473,6 +493,10 @@ namespace umbriel {
     // Applies `alpha` to every pinned window and full opacity to every other.
     void applyPinnedOpacity(float alpha) const;
     void layoutOutput(OutputState& state);
+    static double workspaceBandPadding(const PreviewMetrics& metrics);
+    void layoutNavigationControls(OutputState& state, const PreviewMetrics& metrics);
+    std::optional<NavigationControlHit> navigationControlAt(double lx, double ly) const;
+    void navigateDirection(Output* output, NavigationDirection direction);
     void layoutCard(Card& card, const PreviewMetrics& metrics, double workspaceScroll, const View* liveTarget);
     void layoutDialogBorder(CardSurface& entry, int rootX, int rootY, double sx, double sy, double zoom, float alpha);
     void updatePreviewBorderPattern(
@@ -630,6 +654,9 @@ namespace umbriel {
     // Output under the pointer, which is the output the live target resolves against.
     Output* m_pointerOutput = nullptr;
 
+    std::optional<NavigationControlHit> m_navigationControlPress;
+    std::optional<NavigationControlHit> m_navigationControlHover;
+    bool m_navigationControlCursor = false;
     Card* m_pressCard = nullptr;
     // The window whose close button the left button went down on; it closes if released over the same button.
     View* m_closePressView = nullptr;

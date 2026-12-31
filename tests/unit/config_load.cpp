@@ -1490,6 +1490,38 @@ UMBRIEL_TEST(overviewWorkspaceWallpaperLoads) {
   CHECK(!store.config().overview.workspaceWallpaper);
 }
 
+UMBRIEL_TEST(overviewNavigationControlsLoad) {
+  const TempConfig file;
+  ConfigStore& store = umbriel::configStore();
+  store.setRootPath(file.path(), true);
+  file.write("[overview]\nzoom = 0.5\n");
+  CHECK(store.reload().success);
+  CHECK(!store.config().overview.navigationControls.enabled);
+  CHECK(store.config().overview.fullscreenFocusBorder);
+  file.write(R"([overview]
+fullscreen_focus_border = false
+
+[overview.navigation_controls]
+enabled = true
+anchor = "custom"
+button_size = 40
+gap = 5
+margin = 12
+x = 100
+y = 200
+)");
+  CHECK(store.reload().success);
+  const auto& controls = store.config().overview.navigationControls;
+  CHECK(controls.enabled);
+  CHECK_EQ(controls.anchor, umbriel::NavigationAnchor::Custom);
+  CHECK_EQ(controls.buttonSize, 40);
+  CHECK_EQ(controls.gap, 5);
+  CHECK_EQ(controls.margin, 12);
+  CHECK_EQ(controls.x, 100);
+  CHECK_EQ(controls.y, 200);
+  CHECK(!store.config().overview.fullscreenFocusBorder);
+}
+
 // Off by default so selecting from the overview keeps honoring layout.scrolling.center_focused.
 UMBRIEL_TEST(centerOnOverviewSelectLoads) {
   const TempConfig file;
