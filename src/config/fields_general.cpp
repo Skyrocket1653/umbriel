@@ -412,6 +412,7 @@ namespace umbriel {
       static const registry::Fields<W> fields{
           registry::boolean("back_and_forth", &W::backAndForth),
           registry::boolean("empty_above", &W::emptyAbove),
+          registry::boolean("dynamic", &W::dynamic),
           registry::choice(
               "cross_output_switch", &W::crossOutputSwitch,
               {{.name = "focus", .value = CrossOutputSwitch::Focus}, {.name = "pull", .value = CrossOutputSwitch::Pull}}
