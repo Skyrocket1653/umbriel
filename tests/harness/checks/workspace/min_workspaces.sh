@@ -78,6 +78,10 @@ expect_names HEADLESS-1 "1" "lowering the floor prunes on reload"
 write_config '[output.HEADLESS-1]
 workspaces = 2'
 expect_names HEADLESS-1 "1 2" "static inventory"        # precondition for the fill below
+if "$UMBRIEL" msg workspace-insert-below > /dev/null 2>&1; then
+  echo "workspace insertion succeeded on a fixed-count output"
+  exit 1
+fi
 
 write_config '[output.HEADLESS-1]
 min_workspaces = 4'
@@ -97,6 +101,10 @@ default_output = "HEADLESS-2"'
 foot --title=workspace-limit-view sleep 120 > /dev/null 2>&1 &
 wait_for_windows 1
 expect_names HEADLESS-1 "$(seq -s ' ' 64)" "trailing empty respects the limit"
+if "$UMBRIEL" msg workspace-insert-below > /dev/null 2>&1; then
+  echo "workspace insertion succeeded on a full inventory"
+  exit 1
+fi
 [[ $(workspace_index_of_window) == 64 ]]
 "$UMBRIEL" msg window-move-to-workspace --index 1 --output HEADLESS-1 > /dev/null
 expect_names HEADLESS-1 "$(seq -s ' ' 64)" "leading empty respects the limit"
