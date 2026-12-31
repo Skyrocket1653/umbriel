@@ -44,7 +44,7 @@ namespace umbriel {
         m_border,
         makeBorderRing(
             contentWidth, contentHeight + topExtension, m_cornerRadius, m_borderWidth, m_outerBorderWidth,
-            m_borderPadding
+            m_borderPadding, m_cornerClip
         ),
         m_borderWidth, m_outerBorderWidth
     );
@@ -68,7 +68,8 @@ namespace umbriel {
       return false;
     }
     const BorderRing ring = makeBorderRing(
-        contentWidth, contentHeight + topExtension, m_cornerRadius, m_borderWidth, m_outerBorderWidth, m_borderPadding
+        contentWidth, contentHeight + topExtension, m_cornerRadius, m_borderWidth, m_outerBorderWidth,
+        m_borderPadding, m_cornerClip
     );
     return m_border->width != ring.box.width
         || m_border->height != ring.box.height
@@ -94,6 +95,7 @@ namespace umbriel {
             .outerWidth = m_outerBorderWidth,
             .cornerRadius = m_cornerRadius,
             .padding = m_borderPadding,
+            .cornerClip = m_cornerClip,
         },
         opacity, out
     );
@@ -136,13 +138,16 @@ namespace umbriel {
     const int borderWidth = inset ? appearance.borderWidth : rule.borderWidth.value_or(appearance.borderWidth);
     const int outerBorderWidth = rule.outerBorderWidth.value_or(appearance.outerBorderWidth);
     const int cornerRadius = rule.cornerRadius.value_or(appearance.cornerRadius);
-    const bool changed = borderWidth != m_borderWidth
-        || outerBorderWidth != m_outerBorderWidth
+    const FrameWidths widths = cornerFrameWidths(cornerRadius, borderWidth, outerBorderWidth, appearance.cornerClip);
+    const bool changed = widths.inner != m_borderWidth
+        || widths.outer != m_outerBorderWidth
         || cornerRadius != m_cornerRadius
+        || appearance.cornerClip != m_cornerClip
         || rule.shadow != m_ruleShadow;
-    m_borderWidth = borderWidth;
-    m_outerBorderWidth = outerBorderWidth;
+    m_borderWidth = widths.inner;
+    m_outerBorderWidth = widths.outer;
     m_cornerRadius = cornerRadius;
+    m_cornerClip = appearance.cornerClip;
     m_ruleShadow = rule.shadow;
     m_shadow.setEnabled(rule.shadow);
     return changed;
