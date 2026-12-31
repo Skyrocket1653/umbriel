@@ -1510,8 +1510,12 @@ UMBRIEL_TEST(overviewNavigationControlsLoad) {
   store.setRootPath(file.path(), true);
   file.write("[overview]\nzoom = 0.5\n");
   CHECK(store.reload().success);
-  CHECK(!store.config().overview.navigationControls.enabled);
-  CHECK_EQ(store.config().overview.navigationControls.layout, umbriel::NavigationLayout::Dpad);
+  CHECK(store.config().overview.navigationControls.enabled);
+  CHECK_EQ(store.config().overview.navigationControls.layout, umbriel::NavigationLayout::Grid);
+  CHECK_EQ(store.config().overview.navigationControls.gridOrder, umbriel::kDefaultNavigationGridOrder);
+  CHECK_EQ(store.config().overview.navigationControls.opacity, 1.0);
+  CHECK(!store.config().overview.navigationControls.blur);
+  CHECK_EQ(store.config().overview.navigationControls.blurStrength, 1.0);
   CHECK(store.config().overview.fullscreenFocusBorder);
   file.write(R"([overview]
 fullscreen_focus_border = false
@@ -1520,6 +1524,10 @@ fullscreen_focus_border = false
 enabled = true
 anchor = "custom"
 layout = "grid"
+grid_order = ["left", "right", "up", "down"]
+opacity = 0.65
+blur = true
+blur_strength = 0.75
 button_size = 40
 gap = 5
 margin = 12
@@ -1531,15 +1539,31 @@ y = 200
   CHECK(controls.enabled);
   CHECK_EQ(controls.anchor, umbriel::NavigationAnchor::Custom);
   CHECK_EQ(controls.layout, umbriel::NavigationLayout::Grid);
+  const auto customOrder = umbriel::parseNavigationGridOrder({"left", "right", "up", "down"});
+  CHECK(customOrder.has_value());
+  CHECK_EQ(controls.gridOrder, *customOrder);
+  CHECK_NEAR(controls.opacity, 0.65, 0.000001);
+  CHECK(controls.blur);
+  CHECK_NEAR(controls.blurStrength, 0.75, 0.000001);
   CHECK_EQ(controls.buttonSize, 40);
   CHECK_EQ(controls.gap, 5);
   CHECK_EQ(controls.margin, 12);
   CHECK_EQ(controls.x, 100);
   CHECK_EQ(controls.y, 200);
   CHECK(!store.config().overview.fullscreenFocusBorder);
-  file.write("[overview.navigation_controls]\nenabled = true\nlayout = \"dpad\"\n");
+  file.write("[overview.navigation_controls]\nenabled = false\nlayout = \"dpad\"\n");
   CHECK(store.reload().success);
+  CHECK(!store.config().overview.navigationControls.enabled);
   CHECK_EQ(store.config().overview.navigationControls.layout, umbriel::NavigationLayout::Dpad);
+  for (const auto invalid : {
+           R"(["up", "right", "up", "left"])", R"(["up", "right", "down"])",
+           R"(["up", "right", "down", "north"])", R"(["up", "right", 3, "left"])",
+       }) {
+    file.write(std::string("[overview.navigation_controls]\ngrid_order = ") + invalid + "\n");
+    CHECK(store.reload().success);
+    CHECK_EQ(store.config().overview.navigationControls.gridOrder, umbriel::kDefaultNavigationGridOrder);
+    CHECK(containsDiagnostic(store, "grid_order"));
+  }
 }
 
 // Off by default so selecting from the overview keeps honoring layout.scrolling.center_focused.
