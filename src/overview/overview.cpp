@@ -1394,9 +1394,9 @@ namespace umbriel {
     const auto& area = metrics.usableBox;
     const auto boxes = navigationControlBoxes(
         {area.x, area.y, area.width, area.height}, settings.anchor, settings.buttonSize, settings.gap,
-        settings.margin, settings.x, settings.y, settings.layout
+        settings.margin, settings.x, settings.y, settings.layout, settings.gridOrder
     );
-    const bool visible = settings.enabled && interactive() && !m_spread && m_progress > 0.5
+    const bool visible = settings.enabled && settings.opacity > 0.0 && interactive() && !m_spread && m_progress > 0.5
         && !cardDragging() && !pointerScrollPressed() && boxes.has_value();
     if (!visible) {
       if (state.navigationControls != nullptr) {
@@ -1413,7 +1413,9 @@ namespace umbriel {
     wlr_scene_node_set_enabled(&state.navigationControls->node, true);
     wlr_scene_node_raise_to_top(&state.navigationControls->node);
     const auto& colors = config().colors;
-    const double alpha = std::clamp((m_progress - 0.5) * 2.0, 0.0, 1.0);
+    const double alpha = std::clamp((m_progress - 0.5) * 2.0, 0.0, 1.0) * settings.opacity;
+    const bool blurEnabled = settings.blur && settings.blurStrength > 0.0;
+    const int radius = std::min(settings.buttonSize / 3, config().appearance.cornerRadius);
     const int pixels = std::max(1, static_cast<int>(std::lround(settings.buttonSize * metrics.outputScale)));
     for (size_t i = 0; i < state.navigationButtons.size(); ++i) {
       auto& button = state.navigationButtons[i];
@@ -1432,8 +1434,28 @@ namespace umbriel {
       }
       wlr_scene_node_set_position(&button.background->node, button.box.x, button.box.y);
       wlr_scene_rect_set_size(button.background, button.box.width, button.box.height);
-      wlr_scene_rect_set_corner_radius(button.background, std::min(settings.buttonSize / 3, config().appearance.cornerRadius));
+      wlr_scene_rect_set_corner_radius(button.background, radius);
       wlr_scene_rect_set_color(button.background, fill.data());
+      // The control blur is a live backdrop effect: it samples overview cards,
+      // not the cached desktop wallpaper. It is independently opt-in, using
+      // the renderer's existing appearance.blur radius/passes/color settings.
+      if (blurEnabled && button.blur == nullptr) {
+        button.blur = wlr_scene_blur_create(state.navigationControls, button.box.width, button.box.height);
+        if (button.blur != nullptr) {
+          wlr_scene_node_lower_to_bottom(&button.blur->node);
+          wlr_scene_blur_set_should_only_blur_bottom_layer(button.blur, false);
+        }
+      }
+      if (button.blur != nullptr) {
+        wlr_scene_node_set_enabled(&button.blur->node, blurEnabled);
+        if (blurEnabled) {
+          wlr_scene_node_set_position(&button.blur->node, button.box.x, button.box.y);
+          wlr_scene_blur_set_size(button.blur, button.box.width, button.box.height);
+          wlr_scene_blur_set_corner_radius(button.blur, radius);
+          wlr_scene_blur_set_alpha(button.blur, static_cast<float>(alpha));
+          wlr_scene_blur_set_strength(button.blur, static_cast<float>(settings.blurStrength));
+        }
+      }
       if (button.icon == nullptr || button.pixels != pixels || button.color != colors.textPrimary) {
         // Device-resolution, geometric chevrons: no font, external icon or per-frame rasterization.
         cairo_surface_t* surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, pixels, pixels);
