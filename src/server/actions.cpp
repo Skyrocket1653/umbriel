@@ -1871,6 +1871,28 @@ namespace umbriel {
       return true;
     }
 
+    template <bool Below> bool actionWorkspaceInsert(Server& server, const Keybind& /*bind*/, std::string* error) {
+      Workspace* workspace = activeWorkspace(server);
+      if (workspace == nullptr || workspace->group() == nullptr) {
+        return reject(error, "no active workspace");
+      }
+      WorkspaceGroup* group = workspace->group();
+      if (!group->dynamic()) {
+        return reject(error, "workspace insertion requires a dynamic output");
+      }
+      if (!group->hasCapacity()) {
+        return reject(error, "output workspace limit reached");
+      }
+      group->slideFinish();
+      const size_t index = workspace->index() + (Below ? 1 : 0);
+      Workspace* inserted = group->insertDynamicWorkspace(index);
+      if (inserted == nullptr) {
+        return reject(error, "output is unavailable");
+      }
+      group->select(inserted);
+      return true;
+    }
+
     template <int Sign> bool actionLayoutScroll(Server& server, const Keybind& bind, std::string* /*error*/) {
       const int multiplier = bind.wheel != WheelDirection::None && tiledDragActive(server) ? 2 : 1;
       scrollActiveLayout<Sign>(server, multiplier);
@@ -2601,6 +2623,8 @@ namespace umbriel {
         &actionOutputEnablement<OutputEnableAction::Toggle>,
         &actionWorkspaceMove<1>,
         &actionWorkspaceMove<-1>,
+        &actionWorkspaceInsert<false>,
+        &actionWorkspaceInsert<true>,
         &actionColumnCenter,
         &actionFocusFirstColumn,
         &actionFocusLastColumn,

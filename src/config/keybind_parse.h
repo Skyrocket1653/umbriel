@@ -167,6 +167,8 @@ namespace umbriel {
     OutputToggle,
     WorkspaceMoveDown,
     WorkspaceMoveUp,
+    WorkspaceInsertAbove,
+    WorkspaceInsertBelow,
     ColumnCenter,
     ColumnFocusFirst,
     ColumnFocusLast,
