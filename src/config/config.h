@@ -10,6 +10,7 @@
 #include "config/window_position.h"
 #include "core/animation.h"
 #include "layout/layout.h"
+#include "overview/navigation_controls.h"
 #include "scene/ssd_frame_geometry.h"
 #include "view/window_region.h"
 
@@ -1296,6 +1297,18 @@ namespace umbriel {
       std::string shortcutKeys = "1234567890";
       // Enable right-button drag navigation in the overview.
       bool rightButtonPan = false;
+      struct NavigationControls {
+        bool enabled = false;
+        NavigationAnchor anchor = NavigationAnchor::BottomRight;
+        int buttonSize = 32;
+        int gap = 4;
+        int margin = 16;
+        int x = 0;
+        int y = 0;
+        bool operator==(const NavigationControls&) const = default;
+      } navigationControls;
+      // Preserve a focus ring around fullscreen previews without changing the live fullscreen geometry.
+      bool fullscreenFocusBorder = true;
       struct Spread {
         bool allWorkspaces = true;
         bool allOutputs = true;

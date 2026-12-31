@@ -22,6 +22,7 @@ extern "C" {
 #include "output/output.h"
 #include "overview/shortcut_labels.h"
 #include "scene/border_rect.h"
+#include "scene/cairo_buffer.h"
 #include "scene/color.h"
 #include "scene/effect_registry.h"
 #include "scene/hint_rect.h"
@@ -432,13 +433,28 @@ namespace umbriel {
     );
   }
 
+  double Overview::workspaceBandPadding(const PreviewMetrics& metrics) {
+    if (!config().overview.fullscreenFocusBorder) {
+      return 0.0;
+    }
+    return overviewBandPadding(
+        metrics.gap, metrics.zoom, settledZoom(), config().layout.gap, config().appearance.borderWidth
+    );
+  }
+
   wlr_fbox Overview::workspaceBackgroundBox(const PreviewMetrics& metrics, wlr_fbox preview) {
     if (metrics.axis == WorkspaceAxis::Horizontal) {
       preview.y = metrics.outputBox.y;
       preview.height = metrics.outputBox.height;
+      const double padding = workspaceBandPadding(metrics);
+      preview.x -= padding;
+      preview.width += 2 * padding;
     } else {
       preview.x = metrics.outputBox.x;
       preview.width = metrics.outputBox.width;
+      const double padding = workspaceBandPadding(metrics);
+      preview.y -= padding;
+      preview.height += 2 * padding;
     }
     return preview;
   }
@@ -597,6 +613,29 @@ namespace umbriel {
         opaqueBorderWidth = innerWidth + outerWidth;
       } else if (!inset && !chalk && (innerWidth == 0 || innerColor[3] >= kOverlapAlpha)) {
         opaqueBorderWidth = innerWidth + (outerColor[3] >= kOverlapAlpha ? outerWidth : 0);
+      }
+    }
+    const int focusRingWidth = std::min(
+        static_cast<int>(std::floor(workspaceBandPadding(metrics))),
+        std::max(1, scaledWidth(rule.borderWidth.value_or(config().appearance.borderWidth)))
+    );
+    const bool fullscreenRing = !m_spread && view->currentFullscreen() && cardIsFocused(card, liveTarget)
+        && focusRingWidth > 0;
+    if (fullscreenRing && card.fullscreenFocusBorder == nullptr) {
+      const auto color = tint(config().colors.accentPrimary, 1.0);
+      card.fullscreenFocusBorder = wlr_scene_border_create(card.tree, color.data(), color.data());
+    }
+    if (card.fullscreenFocusBorder != nullptr) {
+      auto* ring = card.fullscreenFocusBorder;
+      wlr_scene_node_set_enabled(&ring->node, fullscreenRing);
+      updatePreviewBorderPattern(
+          card, *view, *ring, card.fullscreenFocusChalk, fullscreenRing && style == BorderStyle::Chalk && !inset,
+          presentedOpacity * static_cast<float>(std::clamp(m_progress, 0.0, 1.0))
+      );
+      if (fullscreenRing) {
+        const auto color = tint(config().colors.accentPrimary, presentedOpacity * m_progress);
+        applyBorderGeometry(ring, makeBorderRing(contentW, contentH, 0, focusRingWidth, 0), focusRingWidth, 0);
+        wlr_scene_border_set_colors(ring, color.data(), color.data());
       }
     }
     layoutCardChrome(card, world, decorated ? total : 0, z, presentedOpacity);
@@ -1204,12 +1243,134 @@ namespace umbriel {
     for (const auto& card : state.cards) {
       layoutCard(*card, metrics, state.rowScroll.current(), liveTarget);
     }
+    layoutNavigationControls(state, metrics);
     if (m_spread) {
       // After the cards: each miniature derives from where layoutCard put its card's surfaces.
       layoutSpreadStrip(state, metrics);
       for (const auto& card : state.cards) {
         layoutCardMini(*card, liveTarget);
       }
+    }
+  }
+
+  void Overview::layoutNavigationControls(OutputState& state, const PreviewMetrics& metrics) {
+    const auto& settings = config().overview.navigationControls;
+    const auto& area = metrics.usableBox;
+    const auto boxes = navigationControlBoxes(
+        {area.x, area.y, area.width, area.height}, settings.anchor, settings.buttonSize, settings.gap,
+        settings.margin, settings.x, settings.y
+    );
+    const bool visible = settings.enabled && interactive() && !m_spread && m_progress > 0.5
+        && !cardDragging() && !pointerScrollPressed() && boxes.has_value();
+    if (!visible) {
+      if (state.navigationControls != nullptr) {
+        wlr_scene_node_set_enabled(&state.navigationControls->node, false);
+      }
+      return;
+    }
+    if (state.navigationControls == nullptr) {
+      state.navigationControls = wlr_scene_tree_create(state.tree);
+      if (state.navigationControls == nullptr) {
+        return;
+      }
+    }
+    wlr_scene_node_set_enabled(&state.navigationControls->node, true);
+    wlr_scene_node_raise_to_top(&state.navigationControls->node);
+    const auto& colors = config().colors;
+    const double alpha = std::clamp((m_progress - 0.5) * 2.0, 0.0, 1.0);
+    const int pixels = std::max(1, static_cast<int>(std::lround(settings.buttonSize * metrics.outputScale)));
+    for (size_t i = 0; i < state.navigationButtons.size(); ++i) {
+      auto& button = state.navigationButtons[i];
+      button.box = (*boxes)[i];
+      const NavigationControlHit hit{state.output, static_cast<NavigationDirection>(i)};
+      const bool hovered = m_navigationControlHover == hit;
+      const bool pressed = hovered && m_navigationControlPress == hit;
+      auto base = mixColor(colors.titleBar.background, colors.textPrimary, pressed ? 0.32F : hovered ? 0.22F : 0.10F);
+      base[3] = 0.95F;
+      const auto fill = tint(base, alpha);
+      if (button.background == nullptr) {
+        button.background = wlr_scene_rect_create(state.navigationControls, button.box.width, button.box.height, fill.data());
+      }
+      if (button.background == nullptr) {
+        continue;
+      }
+      wlr_scene_node_set_position(&button.background->node, button.box.x, button.box.y);
+      wlr_scene_rect_set_size(button.background, button.box.width, button.box.height);
+      wlr_scene_rect_set_corner_radius(button.background, std::min(settings.buttonSize / 3, config().appearance.cornerRadius));
+      wlr_scene_rect_set_color(button.background, fill.data());
+      if (button.icon == nullptr || button.pixels != pixels || button.color != colors.textPrimary) {
+        // Device-resolution, geometric chevrons: no font, external icon or per-frame rasterization.
+        cairo_surface_t* surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, pixels, pixels);
+        cairo_t* cr = cairo_create(surface);
+        cairo_scale(cr, pixels, pixels);
+        cairo_translate(cr, 0.5, 0.5);
+        constexpr std::array<double, 4> rotation{0.0, -1.57079632679, 3.14159265359, 1.57079632679};
+        cairo_rotate(cr, rotation[i]);
+        const auto& color = colors.textPrimary;
+        cairo_set_source_rgba(cr, color[0], color[1], color[2], color[3]);
+        cairo_set_line_width(cr, 0.065);
+        cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
+        cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+        cairo_move_to(cr, -0.16, 0.09);
+        cairo_line_to(cr, 0.0, -0.09);
+        cairo_line_to(cr, 0.16, 0.09);
+        cairo_stroke(cr);
+        cairo_destroy(cr);
+        if (wlr_buffer* buffer = createCairoBuffer(surface)) {
+          if (button.icon == nullptr) {
+            button.icon = wlr_scene_buffer_create(state.navigationControls, buffer);
+            if (button.icon != nullptr) {
+              button.icon->point_accepts_input = rejectInput;
+            }
+          } else {
+            wlr_scene_buffer_set_buffer(button.icon, buffer);
+          }
+          wlr_buffer_drop(buffer);
+          button.pixels = pixels;
+          button.color = color;
+        }
+      }
+      if (button.icon != nullptr) {
+        wlr_scene_node_set_position(&button.icon->node, button.box.x, button.box.y);
+        wlr_scene_buffer_set_dest_size(button.icon, button.box.width, button.box.height);
+        wlr_scene_buffer_set_opacity(button.icon, static_cast<float>(alpha));
+      }
+    }
+  }
+
+  std::optional<Overview::NavigationControlHit> Overview::navigationControlAt(double lx, double ly) const {
+    if (!interactive() || m_spread || m_dragCard != nullptr || pointerScrollPressed()) {
+      return std::nullopt;
+    }
+    for (const auto& state : m_outputs) {
+      if (state->navigationControls == nullptr || !state->navigationControls->node.enabled) {
+        continue;
+      }
+      for (size_t i = 0; i < state->navigationButtons.size(); ++i) {
+        const auto& button = state->navigationButtons[i];
+        if (button.background != nullptr && button.box.contains(lx, ly)) {
+          return NavigationControlHit{state->output, static_cast<NavigationDirection>(i)};
+        }
+      }
+    }
+    return std::nullopt;
+  }
+
+  void Overview::navigateDirection(Output* output, NavigationDirection direction) {
+    OutputState* state = stateFor(output);
+    WorkspaceGroup* group = state != nullptr ? output->workspaceGroup() : nullptr;
+    Workspace* workspace = group != nullptr ? group->active() : nullptr;
+    if (workspace == nullptr) {
+      return;
+    }
+    const bool horizontal = direction == NavigationDirection::Left || direction == NavigationDirection::Right;
+    const int sign = direction == NavigationDirection::Left || direction == NavigationDirection::Up ? -1 : 1;
+    clearShortcutInput();
+    if (View* target = horizontal ? workspace->focusAdjacent(sign) : workspace->focusVertical(sign)) {
+      workspace->endFullscreenOver(*target);
+      m_server->focusView(target, FocusReason::Directional);
+    } else if (horizontal == (group->workspaceAxis() == WorkspaceAxis::Horizontal)) {
+      selectRelativeWorkspace(sign, output);
     }
   }
 
@@ -2069,6 +2230,8 @@ namespace umbriel {
       card->surfaceTree = nullptr;
     }
     card->border = nullptr;
+    card->fullscreenFocusBorder = nullptr;
+    card->fullscreenFocusChalk.reset();
     card->chalkBorder.reset();
     m_server->scheduleSuspensionSync();
   }
@@ -2897,10 +3060,13 @@ namespace umbriel {
     m_spreadLayoutDirty = true;
     m_spreadClosePressed = false;
     m_spreadBackgroundPressed = false;
+    m_navigationControlPress.reset();
+    m_navigationControlHover.reset();
     m_closePressView = nullptr;
-    if (std::exchange(m_closeHoverView, nullptr) != nullptr) {
+    if (std::exchange(m_closeHoverView, nullptr) != nullptr || m_navigationControlCursor) {
       m_server->cursor()->overrideCursor(nullptr);
     }
+    m_navigationControlCursor = false;
     if (std::exchange(m_spreadDragCard, nullptr) != nullptr) {
       m_server->cursor()->overrideCursor(nullptr);
     }
@@ -3395,6 +3561,15 @@ namespace umbriel {
     if (m_middleOutput == output) {
       clearMiddlePress();
     }
+    if (m_navigationControlPress && m_navigationControlPress->output == output) {
+      m_navigationControlPress.reset();
+    }
+    if (m_navigationControlHover && m_navigationControlHover->output == output) {
+      m_navigationControlHover.reset();
+      if (std::exchange(m_navigationControlCursor, false)) {
+        m_server->cursor()->overrideCursor(nullptr);
+      }
+    }
     clearDesktop(**it);
     for (const auto& card : (*it)->cards) {
       destroyCard(card.get());
@@ -3464,18 +3639,22 @@ namespace umbriel {
   }
 
   void Overview::updateCloseHover(double lx, double ly) {
-    const Card* target = interactive() && m_dragCard == nullptr ? closeButtonAt(lx, ly) : nullptr;
+    const bool navigation = navigationControlAt(lx, ly).has_value();
+    const Card* target = interactive() && m_dragCard == nullptr && !navigation
+        && !m_navigationControlPress ? closeButtonAt(lx, ly) : nullptr;
     View* view = target != nullptr ? target->view : nullptr;
-    if (view == m_closeHoverView) {
+    if (view == m_closeHoverView && navigation == m_navigationControlCursor) {
       return;
     }
-    // The cursor is ours only while we set it here, so leaving a button hands it back without clobbering a drag's.
-    if (view != nullptr) {
+    // Both control types share one pointing cursor. Do not clear a drag's own cursor.
+    const bool wasPointing = m_closeHoverView != nullptr || m_navigationControlCursor;
+    if (navigation || view != nullptr) {
       m_server->cursor()->overrideCursor("pointer");
-    } else if (m_closeHoverView != nullptr) {
+    } else if (wasPointing) {
       m_server->cursor()->overrideCursor(nullptr);
     }
     m_closeHoverView = view;
+    m_navigationControlCursor = navigation;
     applyProgress();
   }
 
@@ -3583,7 +3762,9 @@ namespace umbriel {
         if (index == 0) {
           before = horizontalWorkspaces ? metrics.outputBox.x : metrics.outputBox.y;
         } else {
-          const wlr_box upper = previewBox(metrics, state->rowScroll.current(), index - 1);
+          const wlr_box upper = roundedPreviewBox(workspaceBackgroundBox(
+              metrics, previewPresentationBox(metrics, state->rowScroll.current(), index - 1)
+          ));
           before = horizontalWorkspaces ? upper.x + upper.width : upper.y + upper.height;
         }
         const int after = horizontalWorkspaces ? lower.x : lower.y;
@@ -3665,6 +3846,27 @@ namespace umbriel {
       return true; // Swallow everything while zooming back in.
     }
 
+    if (m_navigationControlPress) {
+      if (!pressed && button == BTN_LEFT) {
+        const auto hit = std::exchange(m_navigationControlPress, std::nullopt);
+        if (navigationControlAt(lx, ly) == hit) {
+          navigateDirection(hit->output, hit->direction);
+        }
+        applyProgress();
+      }
+      return true;
+    }
+    if (pressed && !m_dragCard && !pointerScrollPressed()) {
+      if (auto hit = navigationControlAt(lx, ly)) {
+        if (button == BTN_LEFT) {
+          m_navigationControlPress = hit;
+          m_navigationControlHover = hit;
+          updateCloseHover(lx, ly);
+          applyProgress();
+        }
+        return true;
+      }
+    }
     if (!pressed) {
       if (button == m_pointerScrollButton) {
         Card* card = m_middlePressCard;
@@ -3756,7 +3958,15 @@ namespace umbriel {
     if (!interactive()) {
       return;
     }
+    const auto hover = navigationControlAt(lx, ly);
+    if (hover != m_navigationControlHover) {
+      m_navigationControlHover = hover;
+      applyProgress();
+    }
     updateCloseHover(lx, ly);
+    if (m_navigationControlPress) {
+      return;
+    }
     if (m_spread) {
       if (m_spreadDragCard != nullptr) {
         m_spreadDragX = lx;
@@ -3890,7 +4100,7 @@ namespace umbriel {
   }
 
   bool Overview::handleAxisNotch(bool vertical, double direction, double lx, double ly) {
-    if (m_spread) {
+    if (m_spread || m_navigationControlPress) {
       return true;
     }
     if (m_dragCard != nullptr) {
@@ -3985,6 +4195,9 @@ namespace umbriel {
   void Overview::cancelNavigation() { endNavigation(true, 0, m_navigationSource); }
 
   void Overview::beginNavigation(wlr_pointer* pointer, NavigationSource source, double lx, double ly) {
+    if (m_navigationControlPress) {
+      return;
+    }
     if (m_spread) {
       return;
     }
