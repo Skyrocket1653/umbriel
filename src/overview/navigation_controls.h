@@ -2,12 +2,45 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <optional>
+#include <string_view>
 
 namespace umbriel {
   enum class NavigationAnchor { TopLeft, Top, TopRight, Left, Center, Right, BottomLeft, Bottom, BottomRight, Custom };
   enum class NavigationDirection { Up, Left, Down, Right };
   enum class NavigationLayout { Dpad, Grid };
+  using NavigationGridOrder = std::array<NavigationDirection, 4>;
+  inline constexpr NavigationGridOrder kDefaultNavigationGridOrder{
+      NavigationDirection::Up, NavigationDirection::Right, NavigationDirection::Down, NavigationDirection::Left,
+  };
+  inline constexpr std::array<std::string_view, 4> kNavigationDirectionNames{"up", "left", "down", "right"};
+
+  constexpr bool validNavigationGridOrder(const NavigationGridOrder& order) {
+    std::array<bool, 4> seen{};
+    for (const auto direction : order) {
+      const auto i = static_cast<size_t>(direction);
+      if (i >= seen.size() || seen[i]) {
+        return false;
+      }
+      seen[i] = true;
+    }
+    return true;
+  }
+
+  constexpr std::optional<NavigationGridOrder> parseNavigationGridOrder(
+      const std::array<std::string_view, 4>& names
+  ) {
+    NavigationGridOrder order{};
+    for (size_t i = 0; i < names.size(); ++i) {
+      const auto found = std::find(kNavigationDirectionNames.begin(), kNavigationDirectionNames.end(), names[i]);
+      if (found == kNavigationDirectionNames.end()) {
+        return std::nullopt;
+      }
+      order[i] = static_cast<NavigationDirection>(found - kNavigationDirectionNames.begin());
+    }
+    return validNavigationGridOrder(order) ? std::optional{order} : std::nullopt;
+  }
 
   // Reserve at most a quarter of the existing gap on each side so half the original inter-row gap remains.
   inline double overviewBandPadding(double gap, double zoom, double settledZoom, int layoutGap, int borderWidth) {
@@ -26,7 +59,8 @@ namespace umbriel {
   // output; absolute custom placement is clamped so the whole control remains reachable after an output resize.
   inline std::optional<std::array<NavigationBox, 4>> navigationControlBoxes(
       NavigationBox area, NavigationAnchor anchor, int size, int gap, int margin, int customX, int customY,
-      NavigationLayout layout = NavigationLayout::Dpad
+      NavigationLayout layout = NavigationLayout::Grid,
+      const NavigationGridOrder& gridOrder = kDefaultNavigationGridOrder
   ) {
     const int columns = layout == NavigationLayout::Grid ? 2 : 3;
     const int width = columns * size + (columns - 1) * gap;
@@ -74,10 +108,15 @@ namespace umbriel {
     // Keep the array indexed by NavigationDirection in both layouts so icon
     // orientation, hover state and the action executed on release stay in sync.
     if (layout == NavigationLayout::Grid) {
-      return std::array<NavigationBox, 4>{
-          NavigationBox{x, y, size, size}, NavigationBox{x, y + step, size, size},
-          NavigationBox{x + step, y + step, size, size}, NavigationBox{x + step, y, size, size},
-      };
+      const auto& order = validNavigationGridOrder(gridOrder) ? gridOrder : kDefaultNavigationGridOrder;
+      std::array<NavigationBox, 4> boxes{};
+      for (size_t cell = 0; cell < order.size(); ++cell) {
+        const auto direction = static_cast<size_t>(order[cell]);
+        boxes[direction] = {
+            x + static_cast<int>(cell % 2) * step, y + static_cast<int>(cell / 2) * step, size, size,
+        };
+      }
+      return boxes;
     }
     return std::array<NavigationBox, 4>{
         NavigationBox{x + step, y, size, size}, NavigationBox{x, y + step, size, size},
