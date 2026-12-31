@@ -9,6 +9,20 @@ namespace umbriel {
 
   using MouseChordMask = uint32_t;
   inline constexpr std::array<uint32_t, 5> kMouseChordButtons{BTN_LEFT, BTN_RIGHT, BTN_MIDDLE, BTN_SIDE, BTN_EXTRA};
+  // Empty for an unordered chord; otherwise one nonempty mask per stage,
+  // followed by zeros. Five physical buttons bound the number of stages.
+  using MouseChordStages = std::array<MouseChordMask, kMouseChordButtons.size()>;
+
+  constexpr size_t mouseChordStageCount(const MouseChordStages& stages) {
+    size_t count = 0;
+    for (const auto stage : stages) {
+      if (stage == 0) {
+        break;
+      }
+      ++count;
+    }
+    return count;
+  }
 
   constexpr MouseChordMask mouseChordBit(uint32_t button) {
     if (button == BTN_BACK) {
@@ -32,17 +46,52 @@ namespace umbriel {
     MouseChordMask pending = 0;
     MouseChordMask consumed = 0;
     MouseChordMask latched = 0;
+    // Physical press order of currently held buttons. Releasing a button
+    // removes it; re-pressing it creates a fresh position in the sequence.
+    // This avoids clocks and remains correct across arbitrarily long holds.
+    std::array<MouseChordMask, kMouseChordButtons.size()> pressOrder{};
 
     bool press(MouseChordMask bit) {
-      if ((held & bit) != 0) {
+      if (bit == 0 || (held & bit) != 0) {
         return false;
       }
-      held |= bit;
-      return true;
+      for (auto& entry : pressOrder) {
+        if (entry == 0) {
+          entry = bit;
+          held |= bit;
+          return true;
+        }
+      }
+      return false;
     }
 
-    bool matches(MouseChordMask chord, MouseChordMask latest) const {
-      return latched == 0 && (chord & latest) != 0 && (held & chord) == chord;
+    bool matches(MouseChordMask chord, MouseChordMask latest, const MouseChordStages& stages = {}) const {
+      if (latched != 0 || (chord & latest) == 0 || (held & chord) != chord) {
+        return false;
+      }
+      if (stages[0] == 0) {
+        return true;
+      }
+      // Filter the live press order to this chord. Every member of a stage
+      // must have been pressed before any member of the next stage.
+      size_t stage = 0;
+      auto remaining = stages[0];
+      MouseChordMask seen = 0;
+      for (const auto bit : pressOrder) {
+        if ((bit & chord) == 0) {
+          continue;
+        }
+        if ((remaining & bit) == 0) {
+          return false;
+        }
+        seen |= bit;
+        remaining &= ~bit;
+        if (remaining == 0) {
+          ++stage;
+          remaining = stage < stages.size() ? stages[stage] : 0;
+        }
+      }
+      return seen == chord && remaining == 0;
     }
 
     void defer(MouseChordMask bit) { pending |= bit; }
@@ -60,6 +109,15 @@ namespace umbriel {
 
     Release release(MouseChordMask bit) {
       held &= ~bit;
+      size_t next = 0;
+      for (const auto entry : pressOrder) {
+        if (entry != 0 && entry != bit) {
+          pressOrder[next++] = entry;
+        }
+      }
+      while (next < pressOrder.size()) {
+        pressOrder[next++] = 0;
+      }
       if ((held & latched) == 0) {
         latched = 0;
       }
@@ -81,6 +139,7 @@ namespace umbriel {
       pending = 0;
       held = 0;
       latched = 0;
+      pressOrder.fill(0);
     }
 
     bool idle() const { return (held | pending | consumed | latched) == 0; }
