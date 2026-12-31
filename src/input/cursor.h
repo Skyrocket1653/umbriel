@@ -1,6 +1,7 @@
 #pragma once
 
 #include "input/motion_activity.h"
+#include "input/mouse_chord.h"
 #include "scene/ssd_frame_geometry.h"
 #include "view/window_region.h"
 #include "workspace/drop_target.h"
@@ -181,6 +182,8 @@ namespace umbriel {
     bool isPassthrough() const;
     bool canCaptureInput() const;
     void setInputCaptured(bool captured);
+    void cancelMouseChordBuffers();
+    void forgetMouseChordDevice(const void* source);
     View* grabbedView() const;
     // True while `view` is under an interactive move and spans outputs
     // unclipped. Layout code must not re-clip it during the drag.
@@ -361,6 +364,10 @@ namespace umbriel {
         uint32_t timeMsec, double oldX, double oldY, bool allowFocusChange = true, bool physicalMotion = false
     );
     void processButton(const void* source, uint32_t timeMsec, uint32_t button, wl_pointer_button_state state);
+    void processMouseChordButton(const void* source, uint32_t timeMsec, uint32_t button, wl_pointer_button_state state);
+    void flushMouseChordBuffers(uint32_t now, uint32_t timeMsec);
+    void scheduleMouseChordTimer(uint32_t now);
+    static int onMouseChordTimer(void* data);
     void dispatchButton(const void* source, uint32_t timeMsec, uint32_t button, wl_pointer_button_state state);
     // Button stages of dispatchButton, in order. A bool stage returns true when it handled the event and dispatch
     // stops.
@@ -539,6 +546,21 @@ namespace umbriel {
     // Presses consumed by config binds or ignored during an interactive move;
     // their release is swallowed too, even if the grab ended first.
     std::vector<uint32_t> m_swallowedButtons;
+    struct MouseChordDevice {
+      const void* source = nullptr;
+      MouseChordState state{};
+      struct Deferred {
+        uint32_t button = 0;
+        uint32_t deadline = 0;
+        uint64_t sequence = 0;
+        wlr_surface* focusedSurface = nullptr;
+        bool overviewActive = false;
+      };
+      std::array<Deferred, kMouseChordButtons.size()> buttons{};
+    };
+    std::vector<MouseChordDevice> m_mouseChordDevices;
+    wl_event_source* m_mouseChordTimer = nullptr;
+    uint64_t m_mouseChordSequence = 0;
     // Previous Mod+right-click, for the double-click that toggles maximize.
     struct ModRightClick {
       uint32_t timeMsec = 0;

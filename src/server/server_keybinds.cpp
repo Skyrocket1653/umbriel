@@ -20,6 +20,7 @@
 #include "workspace/workspace.h"
 
 #include <algorithm>
+#include <bit>
 #include <string>
 #include <string_view>
 
@@ -91,7 +92,8 @@ namespace umbriel {
           && cooldown.onRelease == bind.onRelease
           && cooldown.keysym == bind.keysym
           && cooldown.wheel == bind.wheel
-          && cooldown.mouseButton == bind.mouseButton;
+          && cooldown.mouseButton == bind.mouseButton
+          && cooldown.mouseChord == bind.mouseChord;
     });
     if (it != m_bindCooldowns.end()) {
       const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - it->lastTriggered).count();
@@ -110,6 +112,7 @@ namespace umbriel {
         .keysym = bind.keysym,
         .wheel = bind.wheel,
         .mouseButton = bind.mouseButton,
+        .mouseChord = bind.mouseChord,
         .lastTriggered = now,
     });
     return true;
@@ -322,7 +325,7 @@ namespace umbriel {
       if (bind.modifierOnly || bind.onRelease != onRelease) {
         continue;
       }
-      if (bind.wheel != WheelDirection::None || bind.mouseButton != 0) {
+      if (bind.wheel != WheelDirection::None || bind.mouseButton != 0 || bind.mouseChord != 0) {
         continue;
       }
       const uint32_t expected = bind.modifiers | (bind.useMod ? modKey() : 0);
@@ -412,6 +415,43 @@ namespace umbriel {
     }
 
     return nullptr;
+  }
+
+  const Keybind* Server::matchMouseChord(
+      const MouseChordState& state, MouseChordMask latest, uint32_t modifiers
+  ) const {
+    const uint32_t effective = modifiers & ~(WLR_MODIFIER_CAPS | WLR_MODIFIER_MOD2);
+    const std::string_view currentSubmap = m_activeSubmaps.empty() ? std::string_view{} : m_activeSubmaps.back();
+    const Keybind* best = nullptr;
+    for (const Keybind& bind : config().keybinds) {
+      if (bind.mouseChord == 0 || bind.onRelease || bind.submap != currentSubmap
+          || (m_sessionLocked && !bind.allowWhenLocked)
+          || (keyboardShortcutsInhibited() && !bind.allowWhenInhibited)
+          || effective != (bind.modifiers | (bind.useMod ? modKey() : 0))
+          || !state.matches(bind.mouseChord, latest)) {
+        continue;
+      }
+      if (best == nullptr || std::popcount(bind.mouseChord) > std::popcount(best->mouseChord)) {
+        best = &bind;
+      }
+    }
+    return best;
+  }
+
+  int Server::mouseChordBufferDelay(MouseChordMask button, uint32_t modifiers) const {
+    const uint32_t effective = modifiers & ~(WLR_MODIFIER_CAPS | WLR_MODIFIER_MOD2);
+    const std::string_view currentSubmap = m_activeSubmaps.empty() ? std::string_view{} : m_activeSubmaps.back();
+    int delay = 0;
+    for (const Keybind& bind : config().keybinds) {
+      if (bind.mouseChord != 0 && !bind.onRelease && bind.submap == currentSubmap
+          && (bind.bufferedMouseButtons & button) != 0
+          && (!m_sessionLocked || bind.allowWhenLocked)
+          && (!keyboardShortcutsInhibited() || bind.allowWhenInhibited)
+          && effective == (bind.modifiers | (bind.useMod ? modKey() : 0))) {
+        delay = std::max(delay, bind.chordBufferMs);
+      }
+    }
+    return delay;
   }
 
   std::optional<Keybind> Server::handleMouseBind(uint32_t button, uint32_t modifiers, bool* actionExecuted) {
