@@ -438,6 +438,18 @@ UMBRIEL_TEST(rejectsInvalidLayoutModeActions) {
 
 UMBRIEL_TEST(parsesArgumentFreeNewActions) {
   Keybind bind;
+  CHECK(parseAction("workspace-insert-above", bind));
+  CHECK(bind.action == KeybindAction::WorkspaceInsertAbove);
+  CHECK(parseAction("workspace-insert-below", bind));
+  CHECK(bind.action == KeybindAction::WorkspaceInsertBelow);
+  CHECK(parseAction("window-move-to-new-workspace-above", bind));
+  CHECK(bind.action == KeybindAction::WindowMoveToNewWorkspaceAbove);
+  CHECK(parseAction("window-move-to-new-workspace-below", bind));
+  CHECK(bind.action == KeybindAction::WindowMoveToNewWorkspaceBelow);
+  CHECK(parseAction("workspace-delete", bind));
+  CHECK(bind.action == KeybindAction::WorkspaceDelete);
+  CHECK(!parseAction("workspace-delete 1", bind));
+
   CHECK(parseAction("workspace-next", bind));
   CHECK(bind.action == KeybindAction::WorkspaceNext);
   CHECK(std::holds_alternative<std::monostate>(bind.payload));
