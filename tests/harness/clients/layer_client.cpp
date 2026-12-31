@@ -96,6 +96,7 @@ namespace {
     bool closed = false;
     bool failed = false;
     uint32_t fillColor = 0xFF202020;
+    bool patternedWallpaper = false;
     std::optional<uint32_t> popupColor;
     bool logConfigures = false;
     bool releaseOnEscape = false;
@@ -137,7 +138,17 @@ namespace {
       close(fd);
       return buffer;
     }
-    std::fill_n(static_cast<uint32_t*>(buffer.pixels), buffer.size / sizeof(uint32_t), state.fillColor);
+    auto* pixels = static_cast<uint32_t*>(buffer.pixels);
+    std::fill_n(pixels, buffer.size / sizeof(uint32_t), state.fillColor);
+    if (state.patternedWallpaper) {
+      // Asymmetric quadrants distinguish a repeated image at preview scale from a cover-scaled or stretched one.
+      constexpr uint32_t colors[2][2] = {{0xFF5577AA, 0xFFFFAA00}, {0xFFAA55CC, 0xFF00AACC}};
+      for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+          pixels[static_cast<size_t>(y) * width + x] = colors[y >= height / 2][x >= width / 2];
+        }
+      }
+    }
     wl_shm_pool* pool = wl_shm_create_pool(state.shm, fd, static_cast<int>(buffer.size));
     buffer.resource = wl_shm_pool_create_buffer(pool, 0, width, height, stride, WL_SHM_FORMAT_ARGB8888);
     wl_shm_pool_destroy(pool);
@@ -607,7 +618,7 @@ int main(int argc, char** argv) {
         "usage: layer-client <output> <exclusive-size-or-zero-background> [bottom-layer|overlay-layer] "
         "[log-configures] [commit-on-stdin] "
         "[keyboard=none|on-demand|exclusive] [release-on-escape] [popup-on-click|popup-on-release] "
-        "[popup-color=<ARGB>] [exclusive-edge=top|bottom|left|right]"
+        "[popup-color=<ARGB>] [exclusive-edge=top|bottom|left|right] [patterned-wallpaper]"
     );
     return EXIT_FAILURE;
   }
@@ -630,6 +641,8 @@ int main(int argc, char** argv) {
       bottom = true;
     } else if (option == "overlay-layer") {
       overlay = true;
+    } else if (option == "patterned-wallpaper") {
+      state.patternedWallpaper = true;
     } else if (option == "keyboard=none") {
       state.keyboardInteractivity = ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE;
     } else if (option == "keyboard=on-demand") {

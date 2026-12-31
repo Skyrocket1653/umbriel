@@ -12,6 +12,7 @@ namespace umbriel {
     for (wlr_scene_tree*& tree : m_trees) {
       tree = wlr_scene_tree_create(&scene->tree);
     }
+    setEnabled(SceneRoot::OverviewBackdrop, false);
     setEnabled(SceneRoot::OverviewBlur, false);
     setEnabled(SceneRoot::Overview, false);
     setEnabled(SceneRoot::Lock, false);

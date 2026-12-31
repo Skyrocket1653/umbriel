@@ -1576,6 +1576,30 @@ UMBRIEL_TEST(colorsSectionOwnsEveryColor) {
   CHECK_EQ(colors.overview.badge[3], 120.0F / 255.0F);
 }
 
+UMBRIEL_TEST(explicitWorkspaceBackgroundAlsoSetsDesktopBase) {
+  const TempConfig file;
+  ConfigStore& store = umbriel::configStore();
+  store.setRootPath(file.path(), true);
+
+  file.write("[colors]\nbackdrop = \"#111111FF\"\n");
+  CHECK(store.reload().success);
+  CHECK(!store.config().colors.overview.workspaceBackgroundExplicit);
+
+  file.write("[colors.overview]\nworkspace_background = \"#000000FF\"\n");
+  CHECK(store.reload().success);
+  CHECK(store.config().colors.overview.workspaceBackgroundExplicit);
+  CHECK_EQ(store.config().colors.overview.workspaceBackground[3], 1.0F);
+
+  // The explicitly specified default preview color is still a desktop color override.
+  file.write("[colors.overview]\nworkspace_background = \"#00000044\"\n");
+  CHECK(store.reload().success);
+  CHECK(store.config().colors.overview.workspaceBackgroundExplicit);
+
+  file.write("[colors]\nbackdrop = \"#111111FF\"\n");
+  CHECK(store.reload().success);
+  CHECK(!store.config().colors.overview.workspaceBackgroundExplicit);
+}
+
 // Per-window border colors override the global [colors.border] defaults and are read from window rules.
 UMBRIEL_TEST(windowRuleBorderColorsLoad) {
   const TempConfig file;

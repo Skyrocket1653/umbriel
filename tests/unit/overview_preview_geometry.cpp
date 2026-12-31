@@ -1,6 +1,7 @@
 #include "check.h"
 #include "core/animation.h"
 #include "overview/preview_geometry.h"
+#include "overview/wallpaper_tiles.h"
 
 #include <algorithm>
 #include <array>
@@ -295,6 +296,28 @@ UMBRIEL_TEST(filmstripSpringWaitsForCardEdgesAndActiveZoom) {
     CHECK(!scroll.animating());
     CHECK_EQ(scroll.current(), 0.0);
   }
+}
+
+UMBRIEL_TEST(wallpaperRepeatCoversBandWithoutScalingCenterTile) {
+  for (const double length : {720.0, 1280.0, 1706.66667, 2560.0}) {
+    for (const double zoom : {0.1, 0.4, 0.5, 0.75, 1.0}) {
+      const double extent = length * zoom;
+      const double start = (length - extent) / 2;
+      const auto range = umbriel::wallpaperTileRange(start, extent, length);
+      CHECK(start - range.before * extent <= 1e-6);
+      CHECK(start + (range.after + 1) * extent >= length - 1e-6);
+      if (zoom == 1.0) {
+        CHECK_EQ(range.before, 0);
+        CHECK_EQ(range.after, 0);
+      }
+    }
+  }
+  const auto half = umbriel::wallpaperTileRange(320, 640, 1280);
+  CHECK_EQ(half.before, 1);
+  CHECK_EQ(half.after, 1);
+  const auto invalid = umbriel::wallpaperTileRange(0, 0, 1280);
+  CHECK_EQ(invalid.before, 0);
+  CHECK_EQ(invalid.after, 0);
 }
 
 int main() { return RUN_TESTS(); }
