@@ -286,6 +286,7 @@ namespace umbriel {
     if (!m_dynamic || m_output == nullptr || m_output->wlr() == nullptr || storedWorkspaceCount() >= kMaxWorkspaces) {
       return nullptr;
     }
+    slideFinish();
     index = std::min(index, m_workspaces.size());
     const std::string name = std::to_string(index + 1);
     const OutputIdentity identity = m_output->identity();
@@ -298,6 +299,44 @@ namespace umbriel {
       overview->onWorkspaceInventoryChanged(this);
     }
     return result;
+  }
+
+  bool WorkspaceGroup::deleteActiveWorkspace(std::string* error) {
+    const auto reject = [error](const char* message) {
+      if (error != nullptr) {
+        *error = message;
+      }
+      return false;
+    };
+    if (!m_dynamic || m_active == nullptr) {
+      return reject("workspace deletion requires a dynamic inventory");
+    }
+    const size_t minimum = resolveDynamicWorkspaceMinimum(config(), m_output->identity());
+    if (m_workspaces.size() <= minimum) {
+      return reject("cannot delete below the minimum workspace count");
+    }
+    Workspace* removed = m_active;
+    if (removed->named() || removed->displacedWorkspace() || removed->hasViews() || removed->launchReserved()) {
+      return reject("only empty anonymous workspaces without pending launches can be deleted");
+    }
+    slideFinish();
+    if (ScratchpadManager* scratchpads = m_server->scratchpadManager();
+        scratchpads != nullptr && !scratchpads->stickyOn(m_output)) {
+      scratchpads->dismissOn(m_output);
+    }
+    const size_t index = removed->index();
+    Workspace* replacement = m_workspaces[index > 0 ? index - 1 : 1].get();
+    removed->setActive(false);
+    m_active = nullptr;
+    m_previous = nullptr;
+    m_workspaces.erase(m_workspaces.begin() + static_cast<std::ptrdiff_t>(index));
+    refreshWorkspaceMetadata();
+    m_server->scheduleIpcWorkspacesEvent();
+    activate(replacement, false);
+    m_server->cursor()->clearConstraint();
+    m_server->refocus(m_output);
+    m_server->cursor()->refocusAfterSceneChange();
+    return true;
   }
 
   bool WorkspaceGroup::moveActiveWorkspace(int direction) {
