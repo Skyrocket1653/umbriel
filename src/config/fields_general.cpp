@@ -351,6 +351,37 @@ namespace umbriel {
               {"bottom_right", NavigationAnchor::BottomRight}, {"custom", NavigationAnchor::Custom},
           }),
           registry::choice("layout", &N::layout, {{"dpad", NavigationLayout::Dpad}, {"grid", NavigationLayout::Grid}}),
+          registry::checked<N>(
+              "grid_order", registry::KeyDescription("string_array").withValues({"up", "right", "down", "left"}),
+              [](const toml::node& node, const std::string& path, N& target, registry::ReadContext&) {
+                const auto* entries = node.as_array();
+                if (entries != nullptr && entries->size() == 4) {
+                  std::array<std::string_view, 4> names{};
+                  for (size_t i = 0; i < names.size(); ++i) {
+                    const auto* value = (*entries)[i].as_string();
+                    if (value != nullptr) {
+                      names[i] = value->get();
+                    }
+                  }
+                  if (const auto order = parseNavigationGridOrder(names)) {
+                    target.gridOrder = *order;
+                    return true;
+                  }
+                }
+                warnAt(node.source(), "ignoring {} (expected up, right, down and left exactly once)", path);
+                return false;
+              },
+              [](const N& defaults) {
+                nlohmann::ordered_json names = nlohmann::ordered_json::array();
+                for (const auto direction : defaults.gridOrder) {
+                  names.push_back(kNavigationDirectionNames[static_cast<size_t>(direction)]);
+                }
+                return names;
+              }
+          ),
+          real("opacity", 0.0, 1.0, &N::opacity),
+          boolean("blur", &N::blur),
+          real("blur_strength", 0.0, 1.0, &N::blurStrength),
           registry::integer("button_size", 20, 96, &N::buttonSize),
           registry::integer("gap", 0, 32, &N::gap),
           registry::integer("margin", 0, 256, &N::margin),

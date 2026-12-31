@@ -368,6 +368,7 @@ namespace umbriel {
     };
 
     struct NavigationControlButton {
+      wlr_scene_blur* blur = nullptr;
       wlr_scene_rect* background = nullptr;
       wlr_scene_buffer* icon = nullptr;
       NavigationBox box{};
