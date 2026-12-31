@@ -1901,8 +1901,20 @@ namespace umbriel {
       return true;
     }
 
-    template <bool Below> bool actionWorkspaceInsert(Server& server, const Keybind& /*bind*/, std::string* error) {
+    template <bool Below, bool MoveWindow = false>
+    bool actionWorkspaceInsert(Server& server, const Keybind& /*bind*/, std::string* error) {
       Workspace* workspace = activeWorkspace(server);
+      View* view = nullptr;
+      if constexpr (MoveWindow) {
+        view = placementTarget(server, {}).value_or(nullptr);
+        if (view == nullptr || !view->mapped() || view->workspace() == nullptr) {
+          return true;
+        }
+        if (view->pinned() || view->workspace()->scratchpad()) {
+          return reject(error, "moving to a new workspace requires an unpinned window outside a scratchpad");
+        }
+        workspace = view->workspace();
+      }
       if (workspace == nullptr || workspace->group() == nullptr) {
         return reject(error, "no active workspace");
       }
@@ -1919,8 +1931,20 @@ namespace umbriel {
       if (inserted == nullptr) {
         return reject(error, "output is unavailable");
       }
-      group->select(inserted);
+      if constexpr (MoveWindow) {
+        moveViewToWorkspace(server, *view, *inserted);
+      } else {
+        group->select(inserted);
+      }
       return true;
+    }
+
+    bool actionWorkspaceDelete(Server& server, const Keybind& /*bind*/, std::string* error) {
+      Workspace* source = activeWorkspace(server);
+      if (source == nullptr || source->group() == nullptr) {
+        return reject(error, "no active workspace");
+      }
+      return source->group()->deleteActiveWorkspace(error);
     }
 
     template <int Sign> bool actionLayoutScroll(Server& server, const Keybind& bind, std::string* /*error*/) {
@@ -2729,6 +2753,9 @@ namespace umbriel {
         &actionWorkspaceArrange,
         &actionWorkspaceReturnHome,
         &actionSpawn,
+        &actionWorkspaceInsert<false, true>,
+        &actionWorkspaceInsert<true, true>,
+        &actionWorkspaceDelete,
     };
 
     consteval bool everyActionHasHandler() {
