@@ -120,7 +120,19 @@ namespace umbriel {
       };
       static const registry::Fields<C::Overview> overview{
           color("background_tint", &C::Overview::backgroundTint),
-          color("workspace_background", &C::Overview::workspaceBackground),
+          [] {
+            auto field = color("workspace_background", &C::Overview::workspaceBackground);
+            field.read = [](Section& section, C::Overview& target, registry::ReadContext&) {
+              std::optional<std::array<float, 4>> parsed;
+              section.color("workspace_background", parsed);
+              if (parsed) {
+                target.workspaceBackground = *parsed;
+                target.workspaceBackgroundExplicit = true;
+              }
+              return true;
+            };
+            return field;
+          }(),
           color("badge", &C::Overview::badge),
       };
       static const registry::Fields<C::TabBar> tabBar{
