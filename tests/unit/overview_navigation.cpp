@@ -1,6 +1,7 @@
 #include "check.h"
 #include "input/gesture_physics.h"
 #include "overview/navigation.h"
+#include "overview/navigation_controls.h"
 
 #include <cmath>
 #include <cstdint>
@@ -80,6 +81,39 @@ UMBRIEL_TEST(travelCoversOneStepWhateverTheScreenMeasures) {
       OverviewNavigation::travelFor(NavigationSource::Swipe).workspace
       != OverviewNavigation::travelFor(NavigationSource::Scroll).workspace
   );
+}
+
+UMBRIEL_TEST(navigationControlsRespectAnchorsAndUsableArea) {
+  using namespace umbriel;
+  const NavigationBox area{-1280, 32, 1280, 688};
+  for (const auto anchor : {NavigationAnchor::TopLeft, NavigationAnchor::Top, NavigationAnchor::TopRight,
+                            NavigationAnchor::Left, NavigationAnchor::Center, NavigationAnchor::Right,
+                            NavigationAnchor::BottomLeft, NavigationAnchor::Bottom, NavigationAnchor::BottomRight}) {
+    const auto boxes = navigationControlBoxes(area, anchor, 32, 4, 16, 0, 0);
+    CHECK(boxes.has_value());
+    for (const auto& box : *boxes) {
+      CHECK(area.contains(box.x, box.y));
+      CHECK(area.contains(box.x + box.width - 1, box.y + box.height - 1));
+      CHECK(!box.contains(box.x + box.width, box.y));
+    }
+    CHECK_EQ((*boxes)[0].x, (*boxes)[2].x);
+    CHECK_EQ((*boxes)[1].y, (*boxes)[3].y);
+  }
+  const auto bottomRight = navigationControlBoxes(area, NavigationAnchor::BottomRight, 32, 4, 16, 0, 0);
+  CHECK_EQ((*bottomRight)[3].x + 32, -16);
+  CHECK_EQ((*bottomRight)[3].y + 32, 704);
+  const auto custom = navigationControlBoxes(area, NavigationAnchor::Custom, 32, 4, 16, 90000, -100);
+  CHECK_EQ((*custom)[3].x + 32, 0);
+  CHECK_EQ((*custom)[0].y, 32);
+  CHECK(!navigationControlBoxes({0, 0, 80, 60}, NavigationAnchor::Center, 32, 4, 0, 0, 0));
+}
+
+UMBRIEL_TEST(fullscreenBandPaddingRetainsAtLeastHalfTheGap) {
+  using umbriel::overviewBandPadding;
+  CHECK_NEAR(overviewBandPadding(57.6, 0.4, 0.4, 10, 4), 5.6, 0.00001);
+  CHECK_EQ(overviewBandPadding(12.0, 0.4, 0.4, 100, 4), 3.0);
+  CHECK_EQ(overviewBandPadding(144.0, 1.0, 0.4, 10, 4), 0.0);
+  CHECK_EQ(overviewBandPadding(0.0, 0.4, 0.4, 10, 4), 0.0);
 }
 
 int main() { return RUN_TESTS(); }

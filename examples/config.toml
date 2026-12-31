@@ -589,6 +589,13 @@ blur_optimized = false
 # titles = true # Window title along the bottom of each card.
 # close_buttons = true # Close button on each card.
 # right_button_pan = true # Drag with the right button to navigate, like the middle button.
+# fullscreen_focus_border = true # Overview-only fullscreen focus ring and band padding.
+# [overview.navigation_controls]
+# enabled = true
+# anchor = "bottom_right"
+# button_size = 32
+# gap = 4
+# margin = 16
 #
 # Optional window overview preferences. all_outputs = true gathers windows on
 # the invoking screen; false keeps each monitor's windows on their own screen.
