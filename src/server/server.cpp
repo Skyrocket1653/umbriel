@@ -531,6 +531,12 @@ namespace umbriel {
     m_backdrop = wlr_scene_rect_create(&m_scene->tree, 0, 0, config().colors.backdrop.data());
     wlr_scene_rect_set_corner_radius(m_backdrop, 0);
     m_sceneRoots = std::make_unique<SceneRoots>(m_scene);
+    m_overviewBackdrop = wlr_scene_rect_create(
+        m_sceneRoots->tree(SceneRoot::OverviewBackdrop), 0, 0, config().colors.backdrop.data()
+    );
+    if (m_overviewBackdrop != nullptr) {
+      m_overviewBackdrop->accepts_input = false;
+    }
     wlr_scene_node_lower_to_bottom(&m_backdrop->node);
     m_scratchpadManager = std::make_unique<ScratchpadManager>(*this, m_sceneRoots->tree(SceneRoot::Scratchpads));
     m_overlays = std::make_unique<Overlays>(*this, m_sceneRoots->tree(SceneRoot::Overlays));

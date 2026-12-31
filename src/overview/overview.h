@@ -320,6 +320,8 @@ namespace umbriel {
     struct DesktopMirror {
       DesktopSurface* source = nullptr;
       wlr_scene_buffer* buffer = nullptr;
+      // Cached neighbouring tiles of an output-sized wallpaper, owned by source->mirror.
+      std::vector<wlr_scene_buffer*> repeats{};
     };
 
     // Resolved stack entry, ordered bottom to top.
