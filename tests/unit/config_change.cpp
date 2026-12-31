@@ -26,6 +26,18 @@ UMBRIEL_TEST(anIdenticalConfigChangesNothing) {
   CHECK(!change.any());
 }
 
+UMBRIEL_TEST(cornerClipRefreshesChromeAndLayoutWhenFrameWidens) {
+  Config before;
+  before.appearance.cornerRadius = 14;
+  before.appearance.borderWidth = 2;
+  Config after = before;
+  after.appearance.cornerClip = umbriel::CornerClip::Border;
+  const auto effects = ConfigEffects::between(before, after);
+  CHECK(effects.viewChrome);
+  CHECK(effects.workspaceLayout);
+  CHECK_EQ(after.layoutGap(), after.layout.gap + 12);
+}
+
 UMBRIEL_TEST(aFirstLoadReportsEverything) {
   const ConfigChange change = ConfigChange::everything();
   CHECK(change.any());

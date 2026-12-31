@@ -21,6 +21,7 @@ namespace umbriel {
     int cornerRadius = 0;
     // Effect padding the ring was drawn with.
     int padding = 0;
+    CornerClip cornerClip = CornerClip::Content;
   };
 
   // Position and size the single-pass border relative to the content origin.
