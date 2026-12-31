@@ -35,14 +35,28 @@ Each setup on that page has a configuration and keybinds to copy.
 [workspaces]
 back_and_forth = true
 empty_above = false
+dynamic = true
 cross_output_switch = "focus"
 ```
 
 | Key                   | Default   | Description                                                                                                                        |
 | --------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `back_and_forth`      | `false`   | Selecting the active workspace returns to the previous one.                                                                        |
+| `dynamic`             | `true`    | Automatically create and prune anonymous workspaces on growable outputs. |
 | `empty_above`         | `false`   | Keep a leading empty workspace on dynamic outputs.                                                                                 |
 | `cross_output_switch` | `"focus"` | Switching to a named workspace on another monitor: `"focus"` moves focus there; `"pull"` moves the workspace onto the current one. |
+
+## Manual workspace management
+
+For a growable inventory without automatic creation or pruning, set:
+
+```toml
+[workspaces]
+dynamic = false
+```
+
+This applies to outputs with `workspaces = "dynamic"` (including the default). Existing workspaces remain when you leave them empty, and occupying an edge workspace does not create another one. Use the insert and delete actions to manage the list. The configured `min_workspaces` floor and persistent named workspaces still apply; `empty_above` is ignored in manual mode. Switching back to `dynamic = true` restores automatic cleanup and sentinels. Fixed inventories are unaffected. Runtime changes do not survive a compositor restart.
+
 
 ## Insert and delete workspaces
 
