@@ -341,6 +341,29 @@ namespace umbriel {
       using O = Config::Overview;
       using S = O::Spread;
       using N = O::NavigationControls;
+      const auto pairOrder = [](std::string_view key, size_t pair) {
+        return registry::checked<N>(
+            key, registry::KeyDescription("string_array").withValues({"up", "down"}),
+            [pair](const toml::node& node, const std::string& path, N& target, registry::ReadContext&) {
+              const auto* entries = node.as_array();
+              if (entries != nullptr && entries->size() == 2) {
+                const auto first = (*entries)[0].value<std::string>();
+                const auto second = (*entries)[1].value<std::string>();
+                if (first && second && ((*first == "up" && *second == "down")
+                                        || (*first == "down" && *second == "up"))) {
+                  target.reversePairs[pair] = *first == "down";
+                  return true;
+                }
+              }
+              warnAt(node.source(), "ignoring {} (expected up and down exactly once)", path);
+              return false;
+            },
+            [pair](const N& defaults) {
+              return defaults.reversePairs[pair] ? nlohmann::ordered_json::array({"down", "up"})
+                                                 : nlohmann::ordered_json::array({"up", "down"});
+            }
+        );
+      };
       static const registry::Fields<N> navigationControls{
           boolean("enabled", &N::enabled),
           registry::choice("anchor", &N::anchor, {
@@ -350,7 +373,7 @@ namespace umbriel {
               {"bottom_left", NavigationAnchor::BottomLeft}, {"bottom", NavigationAnchor::Bottom},
               {"bottom_right", NavigationAnchor::BottomRight}, {"custom", NavigationAnchor::Custom},
           }),
-          registry::choice("layout", &N::layout, {{"dpad", NavigationLayout::Dpad}, {"grid", NavigationLayout::Grid}}),
+          registry::choice("layout", &N::layout, {{"grid", NavigationLayout::Grid}, {"dpad", NavigationLayout::Grid}}),
           registry::checked<N>(
               "grid_order", registry::KeyDescription("string_array").withValues({"up", "right", "down", "left"}),
               [](const toml::node& node, const std::string& path, N& target, registry::ReadContext&) {
@@ -375,6 +398,71 @@ namespace umbriel {
                 nlohmann::ordered_json names = nlohmann::ordered_json::array();
                 for (const auto direction : defaults.gridOrder) {
                   names.push_back(kNavigationDirectionNames[static_cast<size_t>(direction)]);
+                }
+                return names;
+              }
+          ),
+          registry::checked<N>(
+              "window_grid_order", registry::KeyDescription("string_array").withValues({"up", "right", "down", "left"}),
+              [](const toml::node& node, const std::string& path, N& target, registry::ReadContext&) {
+                const auto* entries = node.as_array();
+                if (entries != nullptr && entries->size() == 4) {
+                  std::array<std::string_view, 4> names{};
+                  for (size_t i = 0; i < names.size(); ++i) {
+                    const auto* value = (*entries)[i].as_string();
+                    if (value != nullptr) {
+                      names[i] = value->get();
+                    }
+                  }
+                  if (const auto order = parseNavigationGridOrder(names)) {
+                    target.windowGridOrder = *order;
+                    return true;
+                  }
+                }
+                warnAt(node.source(), "ignoring {} (expected up, right, down and left exactly once)", path);
+                return false;
+              },
+              [](const N& defaults) {
+                nlohmann::ordered_json names = nlohmann::ordered_json::array();
+                for (const auto direction : defaults.windowGridOrder) {
+                  names.push_back(kNavigationDirectionNames[static_cast<size_t>(direction)]);
+                }
+                return names;
+              }
+          ),
+          registry::integer("group_gap", 0, 96, &N::groupGap),
+          registry::integer("section_gap", 0, 128, &N::sectionGap),
+          pairOrder("workspace_navigation_order", 0),
+          pairOrder("reorder_order", 1),
+          pairOrder("create_order", 2),
+          pairOrder("create_and_move_order", 3),
+          boolean("management_enabled", &N::managementEnabled),
+          boolean("create_and_move", &N::createAndMove),
+          registry::checked<N>(
+              "group_order", registry::KeyDescription("string_array").withValues({
+                  "navigate_window", "move_window", "navigate_workspace", "reorder_workspace", "create_workspace", "create_and_move",
+              }),
+              [](const toml::node& node, const std::string& path, N& target, registry::ReadContext&) {
+                const auto* entries = node.as_array();
+                if (entries != nullptr && entries->size() == kControlGroupNames.size()) {
+                  std::array<std::string_view, 6> names{};
+                  for (size_t i = 0; i < names.size(); ++i) {
+                    if (const auto* value = (*entries)[i].as_string()) {
+                      names[i] = value->get();
+                    }
+                  }
+                  if (const auto order = parseControlGroupOrder(names)) {
+                    target.groupOrder = *order;
+                    return true;
+                  }
+                }
+                warnAt(node.source(), "ignoring {} (expected each of the six control groups exactly once)", path);
+                return false;
+              },
+              [](const N& defaults) {
+                nlohmann::ordered_json names = nlohmann::ordered_json::array();
+                for (const auto group : defaults.groupOrder) {
+                  names.push_back(kControlGroupNames[static_cast<size_t>(group)]);
                 }
                 return names;
               }
