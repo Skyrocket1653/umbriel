@@ -193,6 +193,9 @@ namespace umbriel {
   }
 
   Cursor::~Cursor() {
+    if (m_mouseChordTimer != nullptr) {
+      wl_event_source_remove(m_mouseChordTimer);
+    }
     m_motionActivityDevices.clear();
     if (m_dropZoneDwellTimer != nullptr) {
       wl_event_source_remove(m_dropZoneDwellTimer);
@@ -1205,12 +1208,13 @@ namespace umbriel {
       }
       return;
     }
-    processButton(&event->pointer->base, event->time_msec, event->button, event->state);
+    processMouseChordButton(&event->pointer->base, event->time_msec, event->button, event->state);
   }
 
   bool Cursor::canCaptureInput() const {
     const wlr_seat* seat = m_server->seat()->wlr();
     return isPassthrough()
+        && std::ranges::none_of(m_mouseChordDevices, [](const auto& device) { return !device.state.idle(); })
         && m_activeConstraint == nullptr
         && !m_server->gestures()->movingContent()
         && seat->pointer_state.button_count == 0
@@ -1226,6 +1230,7 @@ namespace umbriel {
 
   void Cursor::setInputCaptured(bool captured) {
     if (captured) {
+      cancelMouseChordBuffers();
       cancelHotCorner();
       clearPointerFocus();
       hideCursor();

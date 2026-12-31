@@ -13,6 +13,7 @@ extern "C" {
 // clang-format on
 
 #include <algorithm>
+#include <bit>
 #include <cctype>
 #include <charconv>
 #include <cstddef>
@@ -863,6 +864,73 @@ namespace umbriel {
     std::vector<std::string_view> tokens;
     if (!splitChordTokens(chord, tokens)) {
       return false;
+    }
+    // Explicit mouse chords are symmetric: every button is a held condition,
+    // the final press (in any order) completes the chord. Brackets identify
+    // unbuffered held inputs; braces mark only the inputs to defer.
+    const bool explicitChord = std::ranges::any_of(tokens, [](std::string_view token) {
+      return token.find_first_of("[]{}") != std::string_view::npos;
+    });
+    if (explicitChord) {
+      Keybind candidate = output;
+      size_t bareButtons = 0;
+      bool mouseAnnotation = false;
+      bool validMouse = true;
+      for (auto token : tokens) {
+        const bool held = token.starts_with('[') && token.ends_with(']');
+        const bool buffered = token.starts_with('{') && token.ends_with('}');
+        if (held || buffered) {
+          token = token.substr(1, token.size() - 2);
+        }
+        if (token.empty() || token.find_first_of("[]{}") != std::string_view::npos) {
+          return false;
+        }
+        if (const auto bit = mouseChordBit(mouseButtonFromName(token)); bit != 0) {
+          if ((candidate.mouseChord & bit) != 0 || (!held && !buffered && ++bareButtons > 1)) {
+            return false;
+          }
+          candidate.mouseChord |= bit;
+          mouseAnnotation |= held || buffered;
+          if (buffered) {
+            candidate.bufferedMouseButtons |= bit;
+          }
+        } else {
+          const auto before = candidate.modifiers;
+          const bool usedMod = candidate.useMod;
+          if (buffered || !applyModifier(token, candidate)) {
+            validMouse = false;
+          } else if (before == candidate.modifiers && usedMod == candidate.useMod) {
+            return false;
+          }
+        }
+      }
+      if (candidate.mouseChord != 0 && mouseAnnotation) {
+        if (!validMouse || (std::has_single_bit(candidate.mouseChord)
+                            && !candidate.useMod && candidate.modifiers == 0)) {
+          return false;
+        }
+        candidate.chordBufferMs = candidate.bufferedMouseButtons != 0 ? 5 : 0;
+        candidate.repeat = false;
+        output = std::move(candidate);
+        return true;
+      }
+      // Explicitly enclosed keyboard modifiers use the existing keyboard
+      // parser below. A bracketed ordinary key or a buffered keyboard input
+      // is not a supported mouse chord.
+      for (auto& token : tokens) {
+        if (token.starts_with('[') && token.ends_with(']')) {
+          token = token.substr(1, token.size() - 2);
+          Keybind modifier;
+          if (!applyModifier(token, modifier)) {
+            return false;
+          }
+        } else if (token.find_first_of("[]{}") != std::string_view::npos) {
+          return false;
+        }
+      }
+      if (candidate.mouseChord != 0 && !validMouse) {
+        return false;
+      }
     }
     if (tokens.size() == 1 && applyModifier(tokens.front(), output)) {
       output.modifierOnly = true;
