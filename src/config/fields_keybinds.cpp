@@ -33,6 +33,7 @@ namespace umbriel {
       bool allowWhenLocked = false;
       bool allowWhenInhibited = false;
       int cooldownMs = 0;
+      std::optional<int> chordBufferMs;
       std::string submap;
     };
 
@@ -56,6 +57,7 @@ namespace umbriel {
           registry::boolean("allow_when_locked", &K::allowWhenLocked),
           registry::boolean("allow_when_inhibited", &K::allowWhenInhibited),
           registry::integer("cooldown_ms", 0, 3600000, &K::cooldownMs),
+          registry::integer("chord_buffer_ms", 0, 1000, &K::chordBufferMs),
           registry::text("submap", &K::submap),
       };
       return fields;
@@ -70,7 +72,8 @@ namespace umbriel {
             && left.modifierOnly == right.modifierOnly
             && left.keysym == right.keysym
             && left.wheel == right.wheel
-            && left.mouseButton == right.mouseButton;
+            && left.mouseButton == right.mouseButton
+            && left.mouseChord == right.mouseChord;
       };
       for (const auto& [key, entry] : section.table()) {
         const std::string chord(key.str());
@@ -117,6 +120,20 @@ namespace umbriel {
           warnAt(key.source(), "ignoring keybind '{}' (bad chord)", chord);
           continue;
         }
+        if (options.chordBufferMs) {
+          if (binding.mouseChord == 0) {
+            warnAt(key.source(), "ignoring keybind '{}' (chord_buffer_ms requires an explicit mouse chord)", chord);
+            continue;
+          }
+          binding.chordBufferMs = *options.chordBufferMs;
+          if (binding.bufferedMouseButtons == 0) {
+            binding.bufferedMouseButtons = binding.mouseChord;
+          }
+        }
+        if (binding.mouseChord != 0 && options.release) {
+          warnAt(key.source(), "ignoring keybind '{}' (mouse chords support press actions only)", chord);
+          continue;
+        }
         if (options.release && (binding.wheel != WheelDirection::None || binding.modifierOnly)) {
           warnAt(key.source(), "ignoring keybind '{}' (release requires a keyboard key or mouse button)", chord);
           continue;
@@ -124,7 +141,8 @@ namespace umbriel {
         if (hasSubmapAfter) {
           binding.submapAfter = SubmapArg{.name = std::move(options.submap)};
         }
-        binding.repeat = options.repeat && !binding.modifierOnly && !binding.submapAfter.has_value();
+        binding.repeat =
+            options.repeat && binding.mouseChord == 0 && !binding.modifierOnly && !binding.submapAfter.has_value();
         binding.allowWhenLocked = options.allowWhenLocked;
         binding.allowWhenInhibited = options.allowWhenInhibited;
         binding.cooldownMs = options.cooldownMs;
@@ -138,8 +156,10 @@ namespace umbriel {
             warnAt(key.source(), "ignoring keybind '{}' (unknown action '{}')", chord, action);
             return false;
           }
-          if (onRelease && phase.action == KeybindAction::LayoutScrollDrag) {
-            warnAt(key.source(), "ignoring keybind '{}' (layout-scroll-drag requires a press binding)", chord);
+          if ((onRelease || binding.mouseChord != 0) && phase.action == KeybindAction::LayoutScrollDrag) {
+            warnAt(
+                key.source(), "ignoring keybind '{}' (layout-scroll-drag requires a single mouse-button press binding)", chord
+            );
             return false;
           }
           if (const auto invalid =
@@ -238,7 +258,9 @@ namespace umbriel {
       if (!button) {
         return;
       }
-      if (std::ranges::none_of(loaded.keybinds, [&](const Keybind& bind) { return bind.mouseButton == *button; })) {
+      if (std::ranges::none_of(loaded.keybinds, [&](const Keybind& bind) {
+            return bind.mouseButton == *button || (bind.mouseChord & mouseChordBit(*button)) != 0;
+          })) {
         return;
       }
       const char* name = mouseButtonName(*button);

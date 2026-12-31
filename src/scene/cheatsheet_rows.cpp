@@ -108,6 +108,22 @@ namespace {
     if (bind.wheel != umbriel::WheelDirection::None) {
       const char* name = wheelName(bind.wheel);
       result += name != nullptr ? name : "Wheel?";
+    } else if (bind.mouseChord != 0) {
+      bool first = true;
+      for (const uint32_t button : umbriel::kMouseChordButtons) {
+        const auto bit = umbriel::mouseChordBit(button);
+        if ((bind.mouseChord & bit) == 0) {
+          continue;
+        }
+        if (!first) {
+          result += '+';
+        }
+        first = false;
+        const bool buffered = (bind.bufferedMouseButtons & bit) != 0 && bind.chordBufferMs > 0;
+        result += buffered ? '{' : '[';
+        result += umbriel::mouseButtonName(button);
+        result += buffered ? '}' : ']';
+      }
     } else if (bind.mouseButton != 0) {
       const char* name = umbriel::mouseButtonName(bind.mouseButton);
       result += name != nullptr ? name : "Mouse?";

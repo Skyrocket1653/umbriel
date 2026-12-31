@@ -1149,6 +1149,46 @@ UMBRIEL_TEST(keybindTablePreservesWorkspaceReferenceKinds) {
   CHECK(foundNumericName);
 }
 
+UMBRIEL_TEST(mouseChordConfigBufferDefaultsAndOverrides) {
+  const TempConfig file;
+  ConfigStore& store = umbriel::configStore();
+  store.setRootPath(file.path(), true);
+  file.write(R"([keybinds]
+"[MouseLeft]+[MouseRight]+{MouseMiddle}" = { action = "overview-toggle", allow_when_inhibited = true }
+"[MouseLeft]+[MouseRight]" = { action = "overview-toggle", chord_buffer_ms = 9 }
+"{MouseBack}+{MouseForward}" = { action = "overview-toggle", chord_buffer_ms = 0 }
+"Mod+MouseLeft" = "overview-toggle"
+)");
+  CHECK(store.reload().success);
+  const auto& binds = store.config().keybinds;
+  CHECK_EQ(binds.size(), size_t{4});
+  using umbriel::mouseChordBit;
+  for (const auto& bind : binds) {
+    if (bind.mouseChord == 0) {
+      CHECK_EQ(bind.mouseButton, uint32_t{BTN_LEFT});
+    } else if (bind.chordBufferMs == 5) {
+      CHECK_EQ(bind.bufferedMouseButtons, mouseChordBit(BTN_MIDDLE));
+      CHECK(bind.allowWhenInhibited);
+      CHECK(!bind.repeat);
+    } else if (bind.chordBufferMs == 9) {
+      CHECK_EQ(bind.bufferedMouseButtons, bind.mouseChord);
+    } else {
+      CHECK_EQ(bind.chordBufferMs, 0);
+      CHECK_EQ(bind.bufferedMouseButtons, bind.mouseChord);
+    }
+  }
+  file.write(R"([keybinds]
+"MouseLeft+MouseRight" = "overview-toggle"
+"[MouseLeft]+{MouseLeft}" = "overview-toggle"
+"[MouseLeft]+[MouseRight]" = { release = "overview-toggle" }
+"Mod+O" = { action = "overview-toggle", chord_buffer_ms = 5 }
+)");
+  CHECK(store.reload().success);
+  CHECK(store.config().keybinds.empty());
+  CHECK(containsDiagnostic(store, "bad chord"));
+  CHECK(containsDiagnostic(store, "chord_buffer_ms"));
+}
+
 UMBRIEL_TEST(keybindTableLoadsCooldown) {
   const TempConfig file;
   ConfigStore& store = umbriel::configStore();
