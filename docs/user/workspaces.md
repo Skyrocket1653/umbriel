@@ -44,6 +44,15 @@ cross_output_switch = "focus"
 | `empty_above`         | `false`   | Keep a leading empty workspace on dynamic outputs.                                                                                 |
 | `cross_output_switch` | `"focus"` | Switching to a named workspace on another monitor: `"focus"` moves focus there; `"pull"` moves the workspace onto the current one. |
 
+## Insert and delete workspaces
+
+On a dynamic output, `workspace-insert-above` and `workspace-insert-below` insert a new anonymous workspace immediately before or after the active workspace and select it. `window-move-to-new-workspace-above` and `window-move-to-new-workspace-below` insert a workspace beside the focused window's workspace, move the window there, and follow it. A missing focused window is a no-op; pinned and scratchpad windows cannot use these move actions.
+
+`workspace-delete` removes the active empty anonymous workspace and selects its predecessor (or successor when deleting the first workspace). It refuses named workspaces, evacuated workspaces, workspaces containing windows or pending launches, and deletion below the configured minimum. Automatic empty workspace maintenance still applies.
+
+These actions do not modify the configuration and are unavailable on fixed inventories. Above/below refer to inventory order on either workspace axis.
+
+
 ## Inspect workspace state
 
 Run `umbriel workspaces` to list workspaces and their effective layout:
