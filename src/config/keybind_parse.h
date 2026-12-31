@@ -230,6 +230,9 @@ namespace umbriel {
     WorkspaceArrange,
     WorkspaceReturnHome,
     SpawnFloating,
+    WindowMoveToNewWorkspaceAbove,
+    WindowMoveToNewWorkspaceBelow,
+    WorkspaceDelete,
     Count,
   };
 
