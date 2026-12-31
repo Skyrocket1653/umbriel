@@ -301,6 +301,11 @@ UMBRIEL_TEST(workspaceInventoryResolvesStaticAndDynamicOutputs) {
   CHECK(!dynamicSet.workspaces[0].named);
 
   config.workspaces.emptyAbove = true;
+  config.workspaces.dynamic = false;
+  const auto manualSet = umbriel::resolveWorkspacesForOutput(config, identity("DP-2"));
+  CHECK(manualSet.dynamic); // The inventory is still growable.
+  CHECK_EQ(manualSet.workspaces.size(), size_t{1});
+  config.workspaces.dynamic = true;
   const auto dynamicSetWithEmptyAbove = umbriel::resolveWorkspacesForOutput(config, identity("DP-2"));
   CHECK(dynamicSetWithEmptyAbove.dynamic);
   CHECK_EQ(dynamicSetWithEmptyAbove.workspaces.size(), size_t{2});

@@ -225,6 +225,7 @@ namespace umbriel {
     const bool workspaceInventory = outputNamesChanged
         || outputProjectionChanged(before, after, sameWorkspaceInventory)
         || before.workspaces.emptyAbove != after.workspaces.emptyAbove
+        || before.workspaces.dynamic != after.workspaces.dynamic
         || !sameWorkspaceDeclarations(before, after);
     const bool outputLayout = outputNamesChanged || outputProjectionChanged(before, after, sameOutputLayout);
     const bool sceneBlur = before.appearance.blur != after.appearance.blur
