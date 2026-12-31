@@ -1305,6 +1305,13 @@ namespace umbriel {
         NavigationAnchor anchor = NavigationAnchor::BottomRight;
         NavigationLayout layout = NavigationLayout::Grid;
         NavigationGridOrder gridOrder = kDefaultNavigationGridOrder;
+        NavigationGridOrder windowGridOrder = kDefaultNavigationGridOrder;
+        ControlGroupOrder groupOrder = kDefaultControlGroupOrder;
+        int groupGap = 12;
+        int sectionGap = 20;
+        std::array<bool, 4> reversePairs{};
+        bool managementEnabled = true;
+        bool createAndMove = false;
         double opacity = 1.0;
         bool blur = false;
         double blurStrength = 1.0;

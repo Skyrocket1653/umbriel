@@ -123,4 +123,111 @@ namespace umbriel {
         NavigationBox{x + step, y + step, size, size}, NavigationBox{x + 2 * step, y + step, size, size},
     };
   }
+  enum class ControlGroup { Navigation, MoveWindow, NavigateWorkspace, ReorderWorkspace, CreateWorkspace, CreateAndMove };
+  using ControlGroupOrder = std::array<ControlGroup, 6>;
+  inline constexpr ControlGroupOrder kDefaultControlGroupOrder{
+      ControlGroup::Navigation, ControlGroup::MoveWindow, ControlGroup::NavigateWorkspace, ControlGroup::ReorderWorkspace,
+      ControlGroup::CreateWorkspace, ControlGroup::CreateAndMove,
+  };
+  inline constexpr std::array<std::string_view, 6> kControlGroupNames{
+      "navigate_window", "move_window", "navigate_workspace", "reorder_workspace", "create_workspace", "create_and_move",
+  };
+  constexpr std::optional<ControlGroupOrder> parseControlGroupOrder(const std::array<std::string_view, 6>& names) {
+    ControlGroupOrder order{};
+    std::array<bool, 6> seen{};
+    for (size_t i = 0; i < names.size(); ++i) {
+      auto found = std::find(kControlGroupNames.begin(), kControlGroupNames.end(), names[i]);
+      if (found == kControlGroupNames.end() || seen[found - kControlGroupNames.begin()]) {
+        return std::nullopt;
+      }
+      seen[found - kControlGroupNames.begin()] = true;
+      order[i] = static_cast<ControlGroup>(found - kControlGroupNames.begin());
+    }
+    return order;
+  }
+
+  // First four IDs are focus directions; next four move windows in those same
+  // directions; remaining pairs navigate, reorder, insert, or insert and move.
+  inline constexpr size_t kOverviewControlCount = 16;
+  inline constexpr std::array<std::string_view, 12> kManagementActionNames{
+      "window-move-or-workspace-up", "window-consume-or-expel-left", "window-move-or-workspace-down",
+      "window-consume-or-expel-right", "workspace-previous", "workspace-next", "workspace-move-up", "workspace-move-down",
+      "workspace-insert-above", "workspace-insert-below",
+      "window-move-to-new-workspace-above", "window-move-to-new-workspace-below",
+  };
+  inline std::optional<std::array<NavigationBox, kOverviewControlCount>> overviewControlBoxes(
+      NavigationBox area, NavigationAnchor anchor, int size, int gap, int margin, int customX, int customY,
+      bool management, bool createAndMove, const NavigationGridOrder& focusOrder,
+      const NavigationGridOrder& moveOrder, const ControlGroupOrder& groupOrder,
+      int groupGap = 12, int sectionGap = 20, const std::array<bool, 4>& reversePairs = {}
+  ) {
+    const auto windowSection = [](ControlGroup group) {
+      return group == ControlGroup::Navigation || group == ControlGroup::MoveWindow;
+    };
+    const auto visible = [&](ControlGroup group) {
+      return group == ControlGroup::Navigation || (management && (group != ControlGroup::CreateAndMove || createAndMove));
+    };
+    const auto spacing = [&](ControlGroup preceding, ControlGroup following) {
+      return windowSection(preceding) == windowSection(following) ? groupGap : sectionGap;
+    };
+    const auto groupWidth = [&](ControlGroup group) {
+      return windowSection(group) ? 2 * size + gap : size;
+    };
+    // Size the grid using exactly the same ordered, visible groups and
+    // category boundaries that will be laid out below.
+    int width = 0;
+    std::optional<ControlGroup> previous;
+    for (auto group : groupOrder) {
+      if (!visible(group)) {
+        continue;
+      }
+      width += (previous ? spacing(*previous, group) : 0) + groupWidth(group);
+      previous = group;
+    }
+    const int height = 2 * size + gap;
+    if (width > area.width || height > area.height) {
+      return std::nullopt;
+    }
+    // Reuse the anchor/clamping logic for the whole grid, not the individual groups.
+    const int extra = width - (2 * size + gap);
+    const auto origin = navigationControlBoxes(
+        {area.x, area.y, area.width - extra, area.height}, anchor, size, gap, margin, customX, customY,
+        NavigationLayout::Grid
+    );
+    if (!origin) {
+      return std::nullopt;
+    }
+    const auto start = (*origin)[static_cast<size_t>(NavigationDirection::Up)];
+    std::array<NavigationBox, kOverviewControlCount> boxes{};
+    int groupX = start.x;
+    const int step = size + gap;
+    const auto cell = [&](int col, int row) {
+      return NavigationBox{groupX + col * step, start.y + row * step, size, size};
+    };
+    previous.reset();
+    for (auto group : groupOrder) {
+      if (!visible(group)) {
+        continue;
+      }
+      if (previous) {
+        groupX += spacing(*previous, group);
+      }
+      if (windowSection(group)) {
+        const auto& requested = group == ControlGroup::Navigation ? focusOrder : moveOrder;
+        const auto& order = validNavigationGridOrder(requested) ? requested : kDefaultNavigationGridOrder;
+        const size_t base = group == ControlGroup::Navigation ? 0 : 4;
+        for (size_t i = 0; i < order.size(); ++i) {
+          boxes[base + static_cast<size_t>(order[i])] = cell(static_cast<int>(i % 2), static_cast<int>(i / 2));
+        }
+      } else {
+        const size_t pair = static_cast<size_t>(group) - 2;
+        const size_t base = 8 + 2 * pair;
+        boxes[base] = cell(0, reversePairs[pair] ? 1 : 0);
+        boxes[base + 1] = cell(0, reversePairs[pair] ? 0 : 1);
+      }
+      groupX += groupWidth(group);
+      previous = group;
+    }
+    return boxes;
+  }
 } // namespace umbriel

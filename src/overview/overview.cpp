@@ -1389,13 +1389,106 @@ namespace umbriel {
     }
   }
 
+  // A titlebar marks a client window; a plain rectangle marks a workspace.
+  // Clear a narrow halo under the direction arrow so the glyph remains legible
+  // regardless of the theme or translucent/blurred button background.
+  static void drawManagementGlyph(cairo_t* cr, size_t control) {
+    constexpr std::array<double, 4> rotation{0.0, -1.57079632679, 3.14159265359, 1.57079632679};
+    const bool window = control < 8;
+    const bool workspaceNavigation = control == 8 || control == 9;
+    const bool create = control >= 12;
+    const bool combined = control >= 14;
+    const size_t direction = window ? control - 4 : (control % 2 == 0 ? 0 : 2);
+    cairo_set_line_width(cr, 0.045);
+    // The creation outline is dashed to distinguish a new workspace from an existing one.
+    if (create) {
+      constexpr double dash[]{0.075, 0.055};
+      cairo_set_dash(cr, dash, 2, 0.0);
+    }
+    cairo_rectangle(cr, -0.33, -0.28, 0.66, 0.56);
+    cairo_stroke(cr);
+    cairo_set_dash(cr, nullptr, 0, 0.0);
+    if (window) {
+      cairo_move_to(cr, -0.33, -0.13);
+      cairo_line_to(cr, 0.33, -0.13);
+      cairo_stroke(cr);
+    }
+    if (combined) {
+      cairo_rectangle(cr, -0.23, -0.13, 0.37, 0.30);
+      cairo_move_to(cr, -0.23, -0.035);
+      cairo_line_to(cr, 0.14, -0.035);
+      cairo_stroke(cr);
+    }
+    if (create) {
+      // Plus in the left half, direction arrow on the right, with a window in
+      // the new workspace for the combined action.
+      const double x = combined ? -0.30 : -0.16;
+      const double y = combined ? -0.29 : 0.0;
+      const double arm = combined ? 0.07 : 0.10;
+      cairo_save(cr);
+      cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
+      cairo_set_line_width(cr, 0.13);
+      cairo_move_to(cr, x - arm, y);
+      cairo_line_to(cr, x + arm, y);
+      cairo_move_to(cr, x, y - arm);
+      cairo_line_to(cr, x, y + arm);
+      cairo_stroke(cr);
+      cairo_restore(cr);
+      cairo_move_to(cr, x - arm, y);
+      cairo_line_to(cr, x + arm, y);
+      cairo_move_to(cr, x, y - arm);
+      cairo_line_to(cr, x, y + arm);
+      cairo_stroke(cr);
+    }
+    cairo_save(cr);
+    if (create) {
+      cairo_translate(cr, combined ? 0.26 : 0.17, 0.0);
+      cairo_scale(cr, 0.70, 0.82);
+    }
+    cairo_rotate(cr, rotation[direction]);
+    const auto arrow = [&] {
+      if (workspaceNavigation) {
+        cairo_move_to(cr, -0.14, 0.08);
+        cairo_line_to(cr, 0.0, -0.10);
+        cairo_line_to(cr, 0.14, 0.08);
+      } else {
+        cairo_move_to(cr, 0.0, 0.22);
+        cairo_line_to(cr, 0.0, -0.23);
+        cairo_move_to(cr, -0.13, -0.10);
+        cairo_line_to(cr, 0.0, -0.23);
+        cairo_line_to(cr, 0.13, -0.10);
+      }
+    };
+    cairo_save(cr);
+    cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
+    cairo_set_line_width(cr, 0.13);
+    arrow();
+    cairo_stroke(cr);
+    cairo_restore(cr);
+    cairo_set_line_width(cr, 0.055);
+    arrow();
+    cairo_stroke(cr);
+    cairo_restore(cr);
+  }
+
   void Overview::layoutNavigationControls(OutputState& state, const PreviewMetrics& metrics) {
     const auto& settings = config().overview.navigationControls;
     const auto& area = metrics.usableBox;
-    const auto boxes = navigationControlBoxes(
-        {area.x, area.y, area.width, area.height}, settings.anchor, settings.buttonSize, settings.gap,
-        settings.margin, settings.x, settings.y, settings.layout, settings.gridOrder
-    );
+    const auto makeBoxes = [&](bool management, bool combined) {
+      return overviewControlBoxes(
+          {area.x, area.y, area.width, area.height}, settings.anchor, settings.buttonSize, settings.gap,
+          settings.margin, settings.x, settings.y, management, combined, settings.gridOrder,
+          settings.windowGridOrder, settings.groupOrder, settings.groupGap, settings.sectionGap, settings.reversePairs
+      );
+    };
+    // Small outputs retain basic navigation even if the full grid cannot fit.
+    auto boxes = makeBoxes(settings.managementEnabled, settings.createAndMove);
+    if (!boxes && settings.managementEnabled && settings.createAndMove) {
+      boxes = makeBoxes(true, false);
+    }
+    if (!boxes && settings.managementEnabled) {
+      boxes = makeBoxes(false, false);
+    }
     const bool visible = settings.enabled && settings.opacity > 0.0 && interactive() && !m_spread && m_progress > 0.5
         && !cardDragging() && !pointerScrollPressed() && boxes.has_value();
     if (!visible) {
@@ -1420,7 +1513,19 @@ namespace umbriel {
     for (size_t i = 0; i < state.navigationButtons.size(); ++i) {
       auto& button = state.navigationButtons[i];
       button.box = (*boxes)[i];
-      const NavigationControlHit hit{state.output, static_cast<NavigationDirection>(i)};
+      if (button.box.width == 0) {
+        if (button.background != nullptr) {
+          wlr_scene_node_set_enabled(&button.background->node, false);
+        }
+        if (button.blur != nullptr) {
+          wlr_scene_node_set_enabled(&button.blur->node, false);
+        }
+        if (button.icon != nullptr) {
+          wlr_scene_node_set_enabled(&button.icon->node, false);
+        }
+        continue;
+      }
+      const NavigationControlHit hit{state.output, i};
       const bool hovered = m_navigationControlHover == hit;
       const bool pressed = hovered && m_navigationControlPress == hit;
       auto base = mixColor(colors.titleBar.background, colors.textPrimary, pressed ? 0.32F : hovered ? 0.22F : 0.10F);
@@ -1432,6 +1537,7 @@ namespace umbriel {
       if (button.background == nullptr) {
         continue;
       }
+      wlr_scene_node_set_enabled(&button.background->node, true);
       wlr_scene_node_set_position(&button.background->node, button.box.x, button.box.y);
       wlr_scene_rect_set_size(button.background, button.box.width, button.box.height);
       wlr_scene_rect_set_corner_radius(button.background, radius);
@@ -1463,16 +1569,22 @@ namespace umbriel {
         cairo_scale(cr, pixels, pixels);
         cairo_translate(cr, 0.5, 0.5);
         constexpr std::array<double, 4> rotation{0.0, -1.57079632679, 3.14159265359, 1.57079632679};
-        cairo_rotate(cr, rotation[i]);
+        if (i < 4) {
+          cairo_rotate(cr, rotation[i]);
+        }
         const auto& color = colors.textPrimary;
         cairo_set_source_rgba(cr, color[0], color[1], color[2], color[3]);
         cairo_set_line_width(cr, 0.065);
         cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
         cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
-        cairo_move_to(cr, -0.16, 0.09);
-        cairo_line_to(cr, 0.0, -0.09);
-        cairo_line_to(cr, 0.16, 0.09);
-        cairo_stroke(cr);
+        if (i < 4) {
+          cairo_move_to(cr, -0.16, 0.09);
+          cairo_line_to(cr, 0.0, -0.09);
+          cairo_line_to(cr, 0.16, 0.09);
+          cairo_stroke(cr);
+        } else {
+          drawManagementGlyph(cr, i);
+        }
         cairo_destroy(cr);
         if (wlr_buffer* buffer = createCairoBuffer(surface)) {
           if (button.icon == nullptr) {
@@ -1489,6 +1601,7 @@ namespace umbriel {
         }
       }
       if (button.icon != nullptr) {
+        wlr_scene_node_set_enabled(&button.icon->node, true);
         wlr_scene_node_set_position(&button.icon->node, button.box.x, button.box.y);
         wlr_scene_buffer_set_dest_size(button.icon, button.box.width, button.box.height);
         wlr_scene_buffer_set_opacity(button.icon, static_cast<float>(alpha));
@@ -1507,7 +1620,7 @@ namespace umbriel {
       for (size_t i = 0; i < state->navigationButtons.size(); ++i) {
         const auto& button = state->navigationButtons[i];
         if (button.background != nullptr && button.box.contains(lx, ly)) {
-          return NavigationControlHit{state->output, static_cast<NavigationDirection>(i)};
+          return NavigationControlHit{state->output, i};
         }
       }
     }
@@ -4009,7 +4122,23 @@ namespace umbriel {
       if (!pressed && button == BTN_LEFT) {
         const auto hit = std::exchange(m_navigationControlPress, std::nullopt);
         if (navigationControlAt(lx, ly) == hit) {
-          navigateDirection(hit->output, hit->direction);
+          if (hit->control < 4) {
+            navigateDirection(hit->output, static_cast<NavigationDirection>(hit->control));
+          } else if (hit->control == 8 || hit->control == 9) {
+            clearShortcutInput();
+            selectRelativeWorkspace(hit->control == 8 ? -1 : 1, hit->output);
+          } else {
+            // Dispatch exactly the same actions as keyboard bindings; select
+            // this output first so a click on another monitor cannot move the
+            // previously focused window on the wrong monitor.
+            clearShortcutInput();
+            Keybind bind;
+            if (parseAction(kManagementActionNames[hit->control - 4], bind)) {
+              m_server->refocusExplicit(hit->output);
+              bind.cursorWarp = CursorWarp::None;
+              m_server->executeAction(bind);
+            }
+          }
         }
         applyProgress();
       }

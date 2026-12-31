@@ -363,7 +363,7 @@ namespace umbriel {
 
     struct NavigationControlHit {
       Output* output = nullptr;
-      NavigationDirection direction = NavigationDirection::Up;
+      size_t control = 0;
       bool operator==(const NavigationControlHit&) const = default;
     };
 
@@ -380,7 +380,7 @@ namespace umbriel {
       Output* output = nullptr;
       wlr_scene_tree* tree = nullptr;
       wlr_scene_tree* navigationControls = nullptr;
-      std::array<NavigationControlButton, 4> navigationButtons{};
+      std::array<NavigationControlButton, kOverviewControlCount> navigationButtons{};
       wlr_scene_blur* backgroundBlur = nullptr;
       wlr_scene_rect* backgroundTint = nullptr;
       // Card shadows the real scene draws below every tile, above the workspace backgrounds and below every card.
