@@ -431,6 +431,17 @@ namespace umbriel {
     );
   }
 
+  wlr_fbox Overview::workspaceBackgroundBox(const PreviewMetrics& metrics, wlr_fbox preview) {
+    if (metrics.axis == WorkspaceAxis::Horizontal) {
+      preview.y = metrics.outputBox.y;
+      preview.height = metrics.outputBox.height;
+    } else {
+      preview.x = metrics.outputBox.x;
+      preview.width = metrics.outputBox.width;
+    }
+    return preview;
+  }
+
   Overview::CardPose Overview::workspaceCardPose(
       const Card& card, const PreviewMetrics& metrics, double workspaceScroll, const wlr_box& world
   ) const {
@@ -1202,17 +1213,20 @@ namespace umbriel {
   }
 
   int Overview::workspaceBackgroundRadius() const {
-    // Workspace backgrounds round like windows at full size in both modes, growing in from the square desktop.
+    // The spread inset rounds like a window, growing in from the square desktop.
     return static_cast<int>(std::lround(config().appearance.cornerRadius * std::clamp(m_progress, 0.0, 1.0)));
   }
 
   void Overview::layoutWorkspaceBackgrounds(OutputState& state, const PreviewMetrics& metrics) const {
-    const int radius = workspaceBackgroundRadius();
     for (size_t index = 0; index < state.workspaceBackgrounds.size(); ++index) {
-      const wlr_fbox presented = previewPresentationBox(metrics, state.rowScroll.current(), index);
+      const wlr_fbox preview = previewPresentationBox(metrics, state.rowScroll.current(), index);
+      const wlr_fbox presented = workspaceBackgroundBox(metrics, preview);
+      const wlr_box full = roundedPreviewBox(presented);
+      // The scrolling strip reaches the output edges; cards and smaller desktop surfaces retain their zoom.
       layoutBackgroundRow(
-          state.workspaceBackgrounds[index], metrics, roundedPreviewBox(presented), metrics.zoom, 0, 0, radius, false,
-          &presented
+          state.workspaceBackgrounds[index], metrics, full, metrics.zoom,
+          (preview.x - presented.x) * full.width / presented.width,
+          (preview.y - presented.y) * full.height / presented.height, 0, false, &presented
       );
     }
   }
@@ -1508,8 +1522,6 @@ namespace umbriel {
     // The preview is the viewport onto the mirrored stack: a partially anchored surface must not reach into the
     // gap between previews.
     wlr_scene_tree_set_clip(background.content, &local);
-    const double fx = static_cast<double>(full.width) / metrics.outputBox.width;
-    const double fy = static_cast<double>(full.height) / metrics.outputBox.height;
     for (const auto& mirror : background.mirrors) {
       wlr_box box{};
       const bool visible = desktopSourceBox(*mirror->source, box);
@@ -1521,8 +1533,31 @@ namespace umbriel {
           mirror->buffer, desktopSourceBuffer(*mirror->source), metrics.outputBox, metrics.outputScale,
           metrics.outputPixelWidth, metrics.outputPixelHeight
       );
+      const bool spansOutput = box.x <= 0
+          && box.y <= 0
+          && box.x + box.width >= metrics.outputBox.width
+          && box.y + box.height >= metrics.outputBox.height;
+      double sx = z;
+      double sy = z;
+      double x = offsetX;
+      double y = offsetY;
+      if (presented != nullptr) {
+        const double localX = full.width / presented->width;
+        const double localY = full.height / presented->height;
+        // Cover the expanded band without stretching; crop along its short axis.
+        const double scale = spansOutput
+            ? std::max(presented->width / metrics.outputBox.width, presented->height / metrics.outputBox.height)
+            : z;
+        sx = scale * localX;
+        sy = scale * localY;
+        if (spansOutput) {
+          x = (full.width - metrics.outputBox.width * sx) / 2;
+          y = (full.height - metrics.outputBox.height * sy) / 2;
+        }
+      }
       const wlr_fbox mirrorBox = presented != nullptr
-          ? wlr_fbox{box.x * fx, box.y * fy, std::max(1.0, box.width * fx), std::max(1.0, box.height * fy)}
+          ? wlr_fbox{local.x + box.x * sx + x, local.y + box.y * sy + y,
+                     std::max(1.0, box.width * sx), std::max(1.0, box.height * sy)}
           : wlr_fbox{
                 static_cast<double>(full.x + static_cast<int>(std::lround(box.x * z + offsetX))),
                 static_cast<double>(full.y + static_cast<int>(std::lround(box.y * z + offsetY))),
@@ -1539,10 +1574,6 @@ namespace umbriel {
           destination.height
       );
       // Only a surface spanning the whole output takes the preview's rounding; a smaller one keeps its own edges.
-      const bool spansOutput = box.x <= 0
-          && box.y <= 0
-          && box.x + box.width >= metrics.outputBox.width
-          && box.y + box.height >= metrics.outputBox.height;
       wlr_scene_buffer_set_corner_radii(mirror->buffer, corner_radii_all(spansOutput ? radius : 0));
       const wlr_box corners{
           local.x - mirror->buffer->node.x, local.y - mirror->buffer->node.y, local.width, local.height
@@ -3393,7 +3424,7 @@ namespace umbriel {
   View* Overview::tabAt(double lx, double ly) {
     OutputState* state = nullptr;
     size_t workspacePosition = 0;
-    Workspace* workspace = workspaceAtPoint(lx, ly, &state, &workspacePosition, false, false);
+    Workspace* workspace = workspaceAtPoint(lx, ly, &state, &workspacePosition, false);
     PreviewMetrics metrics{};
     if (workspace == nullptr || !previewMetrics(*state, *m_server, zoom(), metrics)) {
       return nullptr;
@@ -3406,9 +3437,8 @@ namespace umbriel {
   }
 
   Workspace* Overview::workspaceAtPoint(
-      double lx, double ly, OutputState** outState, size_t* outIndex, bool extendScrollingAxis, bool extendFilmstripEnds
+      double lx, double ly, OutputState** outState, size_t* outIndex, bool extendFilmstripEnds
   ) {
-    const bool floatingDrag = m_dragCard != nullptr && m_dragCard->view != nullptr && m_dragCard->view->floating();
     for (const auto& state : m_outputs) {
       PreviewMetrics metrics{};
       if (!previewMetrics(*state, *m_server, zoom(), metrics)) {
@@ -3429,25 +3459,14 @@ namespace umbriel {
         if (workspace == nullptr) {
           continue;
         }
-        // Scrolling strips and floating drags can overhang the centered preview.
-        // Their drop targets cover those margins; background clicks keep the preview hitbox.
-        const bool extend = extendScrollingAxis && (workspace->scrollingLayout() != nullptr || floatingDrag);
-        wlr_fbox box = previewPresentationBox(metrics, state->rowScroll.current(), index);
-        if (extend) {
-          if (horizontalWorkspaces) {
-            box.y = metrics.outputBox.y;
-            box.height = metrics.outputBox.height;
-          } else {
-            box.x = metrics.outputBox.x;
-            box.width = metrics.outputBox.width;
-          }
-        }
+        // Hit-test the visible background band, including the margins beyond the centered desktop preview.
+        wlr_fbox box = workspaceBackgroundBox(metrics, previewPresentationBox(metrics, state->rowScroll.current(), index));
         if (extendFilmstripEnds) {
           // The same dead-zone fix along the workspace axis, drop targeting only: the rows at either end of the
           // filmstrip claim the space out to the output edge, so a card dragged (or edge-scroll panned) past the
           // last preview still drops on the end workspace. Insertion gaps keep priority: workspaceGapAt runs
           // first and still owns the spaces between previews and the dynamic edge before row 0. Wheel, pointer
-          // scroll and navigation lookups pass this false and keep their previous hitboxes.
+          // scroll and navigation lookups pass this false and remain within the visible bands.
           const size_t count = state->workspaceBackgrounds.size();
           if (index == 0) {
             if (horizontalWorkspaces) {
@@ -3497,7 +3516,9 @@ namespace umbriel {
       const bool horizontalWorkspaces = metrics.axis == WorkspaceAxis::Horizontal;
       const size_t previewCount = std::min(group->workspaceCount(), state->workspaceBackgrounds.size());
       for (size_t index = 0; index < previewCount; ++index) {
-        const wlr_box lower = previewBox(metrics, state->rowScroll.current(), index);
+        const wlr_box lower = roundedPreviewBox(
+            workspaceBackgroundBox(metrics, previewPresentationBox(metrics, state->rowScroll.current(), index))
+        );
         // Index zero has no preceding preview. Its insertion gap begins at the output edge, so dynamic workspaces can
         // also be inserted before the first preview.
         int before = 0;
@@ -3524,7 +3545,7 @@ namespace umbriel {
           *outIndex = index;
         }
         if (outHintBox != nullptr) {
-          // A bar across the gap: thin along the workspace axis, preview-sized across it.
+          // A bar across the gap: thin along the workspace axis, output-sized across it.
           if (horizontalWorkspaces) {
             const int width = std::clamp(visible.width / 3, 4, 18);
             *outHintBox = {
@@ -3640,7 +3661,7 @@ namespace umbriel {
       m_middlePressCard = card;
       Workspace* workspace = card != nullptr && card->view != nullptr
           ? card->view->workspace()
-          : workspaceAtPoint(lx, ly, nullptr, nullptr, false, false);
+          : workspaceAtPoint(lx, ly, nullptr, nullptr, false);
       m_middleOutput = workspace != nullptr && workspace->group() != nullptr ? workspace->group()->output() : nullptr;
       m_middlePressX = lx;
       m_middlePressY = ly;
@@ -3667,7 +3688,7 @@ namespace umbriel {
     m_pressX = lx;
     m_pressY = ly;
     if (card == nullptr) {
-      m_pressWorkspace = workspaceAtPoint(lx, ly, nullptr, nullptr, false, false);
+      m_pressWorkspace = workspaceAtPoint(lx, ly, nullptr, nullptr, false);
       m_pressTab = tabAt(lx, ly);
     }
     return true;
@@ -3832,7 +3853,7 @@ namespace umbriel {
       selectRelativeWorkspace(sign, output);
       return true;
     }
-    Workspace* workspace = workspaceAtPoint(lx, ly, nullptr, nullptr, true, false);
+    Workspace* workspace = workspaceAtPoint(lx, ly, nullptr, nullptr, false);
     ScrollingLayout* scrolling = workspace != nullptr ? workspace->scrollingLayout() : nullptr;
     if (scrolling == nullptr) {
       return true;
@@ -3860,7 +3881,7 @@ namespace umbriel {
     if (!interactive()) {
       return nullptr;
     }
-    return workspaceAtPoint(lx, ly, nullptr, nullptr, true, false);
+    return workspaceAtPoint(lx, ly, nullptr, nullptr, false);
   }
 
   Workspace* Overview::navigationWorkspace() const {
@@ -3922,7 +3943,7 @@ namespace umbriel {
     }
     m_navigationOutput = output;
     m_navigationHorizontalWorkspaces = output->workspaceGroup()->workspaceAxis() == WorkspaceAxis::Horizontal;
-    m_navigationWorkspace = workspaceAtPoint(lx, ly, nullptr, nullptr, true, false);
+    m_navigationWorkspace = workspaceAtPoint(lx, ly, nullptr, nullptr, false);
     if (m_navigationWorkspace == nullptr || m_navigationWorkspace->group() != output->workspaceGroup()) {
       m_navigationWorkspace = output->workspaceGroup()->active();
     }
@@ -4510,7 +4531,7 @@ namespace umbriel {
     m_dropWorkspaceGroup = nullptr;
 
     size_t workspacePosition = 0;
-    Workspace* workspace = workspaceAtPoint(lx, ly, &state, &workspacePosition, true, true);
+    Workspace* workspace = workspaceAtPoint(lx, ly, &state, &workspacePosition, true);
     m_drop = {.workspace = workspace};
     if (workspace == nullptr || state == nullptr) {
       hideDropHint();
