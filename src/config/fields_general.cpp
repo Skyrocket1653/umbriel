@@ -290,6 +290,7 @@ namespace umbriel {
           integer("border_width", 0, 100, &A::borderWidth),
           integer("outer_border_width", 0, 100, &A::outerBorderWidth),
           integer("corner_radius", 0, 100, &A::cornerRadius),
+          registry::choice("corner_clip", &A::cornerClip, {{"content", CornerClip::Content}, {"border", CornerClip::Border}}),
           real("drag_opacity", 0.0, 1.0, &A::dragOpacity),
           boolean("prefer_no_csd", &A::preferNoCsd),
           boolean("opaque_fullscreen", &A::opaqueFullscreen),
