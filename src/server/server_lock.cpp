@@ -75,6 +75,7 @@ namespace umbriel {
       if (m_eisInput != nullptr) {
         m_eisInput->setSessionLocked(true);
       }
+      m_cursor->cancelMouseChordBuffers();
       m_sessionLocked = true;
       m_effects.setSuspended(true);
       m_effects.applyOutputEffects();
@@ -92,6 +93,7 @@ namespace umbriel {
   }
 
   void Server::unlockSession() {
+    m_cursor->cancelMouseChordBuffers();
     m_sessionLocked = false;
     if (m_eisInput != nullptr) {
       m_eisInput->setSessionLocked(false);

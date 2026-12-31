@@ -81,7 +81,8 @@ namespace umbriel {
   void GlobalShortcuts::refreshConfig() {
     std::vector<GlobalShortcutTrigger> reserved;
     for (const auto& bind : config().keybinds) {
-      if (bind.submap.empty() && !bind.modifierOnly && bind.mouseButton == 0 && bind.wheel == WheelDirection::None) {
+      if (bind.submap.empty() && !bind.modifierOnly && bind.mouseButton == 0 && bind.mouseChord == 0
+          && bind.wheel == WheelDirection::None) {
         reserved.push_back({bind.modifiers | (bind.useMod ? m_impl->server.modKey() : 0), bind.keysym});
       }
     }
