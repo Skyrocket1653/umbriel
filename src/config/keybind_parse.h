@@ -460,6 +460,7 @@ namespace umbriel {
     WheelDirection wheel = WheelDirection::None;
     uint32_t mouseButton = 0; // evdev BTN_* code, 0 = not a single mouse bind
     MouseChordMask mouseChord = 0;
+    MouseChordStages mouseChordStages{};
     MouseChordMask bufferedMouseButtons = 0;
     int chordBufferMs = 0;
     bool repeat = true;
