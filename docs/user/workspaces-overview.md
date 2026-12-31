@@ -1,6 +1,6 @@
 # Workspace Overview
 
-The workspace overview displays every workspace and lets you navigate, focus, close, and move windows. To pick any window from one flat grid instead, use the [spread overview](spread-overview.md).
+The workspace overview displays every workspace and lets you navigate, focus, close, and move windows. To pick any window from one flat grid instead, use the [spread overview](spread-overview.md). Workspace backgrounds span the output perpendicular to the workspace axis, while window previews retain their zoom and spacing. Wallpaper covers each band without stretching; the spread retains its rounded inset.
 
 ![The workspace overview showing the windows of each workspace](assets/workspaces-overview.webp)
 
