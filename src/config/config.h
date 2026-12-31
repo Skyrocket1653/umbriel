@@ -1301,9 +1301,13 @@ namespace umbriel {
       // Enable right-button drag navigation in the overview.
       bool rightButtonPan = false;
       struct NavigationControls {
-        bool enabled = false;
+        bool enabled = true;
         NavigationAnchor anchor = NavigationAnchor::BottomRight;
-        NavigationLayout layout = NavigationLayout::Dpad;
+        NavigationLayout layout = NavigationLayout::Grid;
+        NavigationGridOrder gridOrder = kDefaultNavigationGridOrder;
+        double opacity = 1.0;
+        bool blur = false;
+        double blurStrength = 1.0;
         int buttonSize = 32;
         int gap = 4;
         int margin = 16;
