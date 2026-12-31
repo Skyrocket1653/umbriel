@@ -229,6 +229,9 @@ namespace umbriel {
 
   clipped_region SsdFrame::frameClip(int x, int y, int outset) const {
     outset = std::clamp(outset, 0, m_geometry.borderInset);
+    if (m_geometry.cornerClip == CornerClip::Border) {
+      return {};
+    }
     const int radius = zoomed(nestedRadius(m_geometry.cornerRadius, m_geometry.borderInset - outset));
     if (radius <= 0) {
       return {};
@@ -401,7 +404,7 @@ namespace umbriel {
         m_background, frameClip(m_background->node.x, m_background->node.y, std::min(m_opaqueBorderInset, 1))
     );
     const auto& style = m_style;
-    const int radius = nestedRadius(g.cornerRadius, g.borderInset);
+    const int radius = g.cornerClip == CornerClip::Border ? 0 : nestedRadius(g.cornerRadius, g.borderInset);
     TitleBarLayout parts =
         titleBarLayout(g.contentWidth, h, style.buttonPosition, visibleButtons(), style.buttonGeometry(), radius);
     const auto drawButton = [&](wlr_scene_rect* button, const std::optional<wlr_box>& slot) {
@@ -480,7 +483,7 @@ namespace umbriel {
     return ssdFramePointAt(
         m_geometry.contentWidth, m_geometry.contentHeight, m_geometry.titleBarHeight, m_geometry.borderInset,
         m_resizable, style.buttonPosition, visibleButtons(), style.buttonGeometry(), x, y,
-        nestedRadius(m_geometry.cornerRadius, m_geometry.borderInset)
+        m_geometry.cornerClip == CornerClip::Border ? 0 : nestedRadius(m_geometry.cornerRadius, m_geometry.borderInset)
     );
   }
 
