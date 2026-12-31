@@ -193,6 +193,8 @@ namespace umbriel {
     struct OutputState;
 
     struct CardSurface {
+      ~CardSurface();
+
       Card* card = nullptr;
       // The window whose surface tree holds `surface`: the card's own, or a dialog attached to it.
       View* view = nullptr;
@@ -201,6 +203,9 @@ namespace umbriel {
       // The card's copy of `surface`, owned by `mirror`.
       wlr_scene_buffer* buffer = nullptr;
       std::unique_ptr<SurfaceMirror> mirror;
+      // Only a dialog's root surface owns its preview border.
+      wlr_scene_border* dialogBorder = nullptr;
+      std::unique_ptr<ChalkBorder> dialogChalkBorder;
       // The workspace-strip miniature's copy of `surface`, owned by `mirror`; null without a strip.
       wlr_scene_buffer* miniBuffer = nullptr;
       int sx = 0;
@@ -466,6 +471,11 @@ namespace umbriel {
     void applyPinnedOpacity(float alpha) const;
     void layoutOutput(OutputState& state);
     void layoutCard(Card& card, const PreviewMetrics& metrics, double workspaceScroll, const View* liveTarget);
+    void layoutDialogBorder(CardSurface& entry, int rootX, int rootY, double sx, double sy, double zoom, float alpha);
+    void updatePreviewBorderPattern(
+        const Card& card, View& view, wlr_scene_border& border, std::unique_ptr<ChalkBorder>& pattern, bool chalk,
+        float opacity
+    );
     // The output a card is drawn on: the invoking output for a gathered spread, otherwise its owner.
     Output* cardOutput(const Card& card) const;
     wlr_scene_tree* cardParent(OutputState& state) const;
