@@ -430,6 +430,7 @@ namespace umbriel {
         const PreviewMetrics& metrics, const wlr_fbox& world, double workspaceScroll, size_t workspaceIndex
     );
     void finishRowScrollSpringTail(OutputState& state, const PreviewMetrics& metrics) const;
+    static wlr_fbox workspaceBackgroundBox(const PreviewMetrics& metrics, wlr_fbox preview);
 
     bool beginPresentation();
     void buildState();
@@ -483,7 +484,7 @@ namespace umbriel {
         const Card& card, const PreviewMetrics& metrics, double workspaceScroll, const wlr_box& world
     ) const;
     CardPose spreadCardPose(Card& card, const PreviewMetrics& metrics, const wlr_box& world);
-    // Corner radius of a workspace background, the same in both modes.
+    // Corner radius of the inset spread and workspace miniatures.
     int workspaceBackgroundRadius() const;
     void layoutWorkspaceBackgrounds(OutputState& state, const PreviewMetrics& metrics) const;
     // The spread wallpaper inset of an output at `progress`.
@@ -560,14 +561,11 @@ namespace umbriel {
     void updateCloseHover(double lx, double ly);
     // The tab under a point on a preview's tab bar.
     View* tabAt(double lx, double ly);
-    // Hit-test a workspace preview. `extendScrollingAxis` widens the boxes over the whole output along the
-    // scrolling axis (overhanging cards must stay targetable there). `extendFilmstripEnds` is drop-targeting
-    // only: the rows at either end of the filmstrip claim the space out to the output edge along the workspace
-    // axis, so a card released past the last preview lands on the end workspace instead of nowhere. Wheel,
-    // pointer-scroll and navigation lookups pass it false and keep the narrow preview hitbox in those extremes.
+    // Hit-test the full workspace background band. `extendFilmstripEnds` is drop-targeting only: the
+    // rows at either end claim the space out to the output edge along the workspace axis, so a card
+    // released past the last preview lands on the end workspace instead of nowhere.
     Workspace* workspaceAtPoint(
-        double lx, double ly, OutputState** outState, size_t* outIndex, bool extendScrollingAxis,
-        bool extendFilmstripEnds
+        double lx, double ly, OutputState** outState, size_t* outIndex, bool extendFilmstripEnds
     );
     WorkspaceGroup* workspaceGapAt(double lx, double ly, OutputState** outState, size_t* outIndex, wlr_box* outHintBox);
     Workspace* preferredWorkspace() const;
