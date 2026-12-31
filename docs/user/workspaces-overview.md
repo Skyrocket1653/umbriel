@@ -20,6 +20,16 @@ titles = true
 close_buttons = true
 shortcut_keys = "1234567890"
 right_button_pan = false
+fullscreen_focus_border = true
+
+[overview.navigation_controls]
+enabled = false
+anchor = "bottom_right"
+button_size = 32
+gap = 4
+margin = 16
+# x = 0 # Used with anchor = "custom"
+# y = 0
 ```
 
 | Key                        | Default        | Description                                                  |
@@ -34,10 +44,30 @@ right_button_pan = false
 | `close_buttons`            | `true`         | Show a close button on each card.                            |
 | `shortcut_keys`            | `"1234567890"` | Preferred keys for shortcut badges.                          |
 | `right_button_pan`         | `false`        | Also navigate the overview with a right-button drag.         |
+| `fullscreen_focus_border`  | `true`         | Draw an accent focus ring around fullscreen previews and reserve workspace band padding for it. |
 
 Background blur uses `[appearance.blur]`. Workspace previews cast a shadow according to `[appearance.shadow]`. An explicitly configured `colors.overview.workspace_background` is the shared base color of the focused desktop and its overview band. If the key is omitted, the normal desktop retains its original backdrop fallback. Wallpapers draw over that color, and output-sized wallpapers repeat across the overview band without changing their preview zoom. With background blur disabled, `colors.backdrop` appears between the bands instead of the real desktop wallpaper. Set `workspace_wallpaper = false` for solid-color overview bands, and use `colors.overview.background_tint = "#00000000"` for an untinted backdrop. Explicit background blur retains its wallpaper source.
 
-Every key except `zoom`, the two scroll factors, and `right_button_pan` also applies to the [spread overview](spread-overview.md#settings), which has its own `[overview.spread]` table.
+Every key except `zoom`, the two scroll factors, `right_button_pan`, `fullscreen_focus_border` and `navigation_controls` also applies to the [spread overview](spread-overview.md#settings), which has its own `[overview.spread]` table.
+
+### Navigation controls
+
+Enable `[overview.navigation_controls]` to show four small chevrons on each output in the workspace overview only.
+A click focuses a neighboring window, keeping the overview open. At the end of the layout, a direction along the
+workspace axis selects the next or previous workspace, retaining its last focused window. Other edge clicks do
+nothing. Clicking and releasing on different buttons cancels the action; the control does not receive card drags.
+
+`anchor` accepts `top_left`, `top`, `top_right`, `left`, `center`, `right`, `bottom_left`, `bottom`,
+`bottom_right` or `custom`. Custom `x` and `y` specify the upper-left corner of the control in logical pixels relative
+to the output's usable area, clamped within it. `button_size`, `gap` and `margin` are logical pixels.
+The controls use existing title-bar background and primary text colors, with no new palette required.
+
+The fullscreen focus ring uses `colors.accent_primary`, the configured border width, and outside chalk borders when configured, without configuring or
+decorating the actual fullscreen window. Both sides of the workspace band gain padding along the workspace axis:
+the scaled sum of the layout gap and border width, bounded by one quarter of the inter-workspace gap on each
+side. The padding and ring disappear as the overview closes. Wallpaper retains its original preview scale and
+the extra padding is filled by the workspace background. Set `fullscreen_focus_border = false` to restore the
+unextended bands.
 
 ### Open and navigate
 
