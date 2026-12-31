@@ -89,7 +89,7 @@ UMBRIEL_TEST(navigationControlsRespectAnchorsAndUsableArea) {
   for (const auto anchor : {NavigationAnchor::TopLeft, NavigationAnchor::Top, NavigationAnchor::TopRight,
                             NavigationAnchor::Left, NavigationAnchor::Center, NavigationAnchor::Right,
                             NavigationAnchor::BottomLeft, NavigationAnchor::Bottom, NavigationAnchor::BottomRight}) {
-    const auto boxes = navigationControlBoxes(area, anchor, 32, 4, 16, 0, 0);
+    const auto boxes = navigationControlBoxes(area, anchor, 32, 4, 16, 0, 0, NavigationLayout::Dpad);
     CHECK(boxes.has_value());
     for (const auto& box : *boxes) {
       CHECK(area.contains(box.x, box.y));
@@ -99,19 +99,19 @@ UMBRIEL_TEST(navigationControlsRespectAnchorsAndUsableArea) {
     CHECK_EQ((*boxes)[0].x, (*boxes)[2].x);
     CHECK_EQ((*boxes)[1].y, (*boxes)[3].y);
   }
-  const auto bottomRight = navigationControlBoxes(area, NavigationAnchor::BottomRight, 32, 4, 16, 0, 0);
+  const auto bottomRight = navigationControlBoxes(area, NavigationAnchor::BottomRight, 32, 4, 16, 0, 0, NavigationLayout::Dpad);
   CHECK_EQ((*bottomRight)[3].x + 32, -16);
   CHECK_EQ((*bottomRight)[3].y + 32, 704);
-  const auto custom = navigationControlBoxes(area, NavigationAnchor::Custom, 32, 4, 16, 90000, -100);
+  const auto custom = navigationControlBoxes(area, NavigationAnchor::Custom, 32, 4, 16, 90000, -100, NavigationLayout::Dpad);
   CHECK_EQ((*custom)[3].x + 32, 0);
   CHECK_EQ((*custom)[0].y, 32);
-  CHECK(!navigationControlBoxes({0, 0, 80, 60}, NavigationAnchor::Center, 32, 4, 0, 0, 0));
+  CHECK(!navigationControlBoxes({0, 0, 80, 60}, NavigationAnchor::Center, 32, 4, 0, 0, 0, NavigationLayout::Dpad));
 }
 
 UMBRIEL_TEST(gridControlLayoutKeepsDirectionIndicesAndDistinctHitBoxes) {
   using namespace umbriel;
   const auto boxes = navigationControlBoxes(
-      {0, 0, 2560, 1440}, NavigationAnchor::BottomRight, 64, 10, 16, 0, 0, NavigationLayout::Grid
+      {0, 0, 2560, 1440}, NavigationAnchor::BottomRight, 64, 10, 16, 0, 0
   );
   CHECK(boxes.has_value());
   if (!boxes) {
@@ -123,14 +123,14 @@ UMBRIEL_TEST(gridControlLayoutKeepsDirectionIndicesAndDistinctHitBoxes) {
   const auto& right = (*boxes)[static_cast<size_t>(NavigationDirection::Right)];
   CHECK_EQ(up.x, 2406);
   CHECK_EQ(up.y, 1286);
-  CHECK_EQ(left.x, up.x);
-  CHECK_EQ(left.y, up.y + 74);
+  CHECK_EQ(down.x, up.x);
+  CHECK_EQ(down.y, up.y + 74);
   CHECK_EQ(right.x, up.x + 74);
   CHECK_EQ(right.y, up.y);
-  CHECK_EQ(down.x, right.x);
-  CHECK_EQ(down.y, left.y);
-  CHECK_EQ(down.x + down.width, 2544);
-  CHECK_EQ(down.y + down.height, 1424);
+  CHECK_EQ(left.x, right.x);
+  CHECK_EQ(left.y, down.y);
+  CHECK_EQ(left.x + left.width, 2544);
+  CHECK_EQ(left.y + left.height, 1424);
   for (size_t i = 0; i < boxes->size(); ++i) {
     const auto& box = (*boxes)[i];
     for (size_t j = 0; j < boxes->size(); ++j) {
@@ -159,6 +159,64 @@ UMBRIEL_TEST(gridControlsFitSmallerOutputsAndRespectAnchors) {
   }
   CHECK(!navigationControlBoxes(area, NavigationAnchor::Center, 32, 4, 0, 0, 0, NavigationLayout::Dpad));
   CHECK(!navigationControlBoxes({0, 0, 67, 68}, NavigationAnchor::Center, 32, 4, 0, 0, 0, NavigationLayout::Grid));
+}
+
+UMBRIEL_TEST(allGridPermutationsKeepTheDirectionAtItsRequestedCell) {
+  using namespace umbriel;
+  auto order = NavigationGridOrder{
+      NavigationDirection::Up, NavigationDirection::Left, NavigationDirection::Down, NavigationDirection::Right,
+  };
+  int permutations = 0;
+  do {
+    const auto boxes = navigationControlBoxes(
+        {0, 0, 100, 100}, NavigationAnchor::TopLeft, 32, 4, 0, 0, 0, NavigationLayout::Grid, order
+    );
+    CHECK(boxes.has_value());
+    if (boxes) {
+      for (size_t cell = 0; cell < order.size(); ++cell) {
+        const auto& box = (*boxes)[static_cast<size_t>(order[cell])];
+        CHECK_EQ(box.x, static_cast<int>(cell % 2) * 36);
+        CHECK_EQ(box.y, static_cast<int>(cell / 2) * 36);
+        for (size_t direction = 0; direction < boxes->size(); ++direction) {
+          CHECK_EQ((*boxes)[direction].contains(box.x + 16, box.y + 16), direction == static_cast<size_t>(order[cell]));
+        }
+      }
+    }
+    ++permutations;
+  } while (std::next_permutation(order.begin(), order.end()));
+  CHECK_EQ(permutations, 24);
+}
+
+UMBRIEL_TEST(gridOrderRejectsUnknownOrRepeatedDirectionsAndDoesNotAffectDpad) {
+  using namespace umbriel;
+  CHECK_EQ(parseNavigationGridOrder({"up", "right", "down", "left"}), std::optional{kDefaultNavigationGridOrder});
+  CHECK(!parseNavigationGridOrder({"up", "right", "up", "left"}));
+  CHECK(!parseNavigationGridOrder({"up", "right", "down", "north"}));
+  const auto custom = parseNavigationGridOrder({"left", "right", "up", "down"});
+  CHECK(custom.has_value());
+  if (!custom) {
+    return;
+  }
+  const auto dpad = navigationControlBoxes(
+      {0, 0, 200, 200}, NavigationAnchor::TopLeft, 32, 4, 0, 0, 0, NavigationLayout::Dpad, *custom
+  );
+  CHECK(dpad.has_value());
+  if (dpad) {
+    CHECK_EQ((*dpad)[static_cast<size_t>(NavigationDirection::Up)].x, 36);
+    CHECK_EQ((*dpad)[static_cast<size_t>(NavigationDirection::Left)].y, 36);
+  }
+  auto invalid = *custom;
+  invalid[0] = invalid[1];
+  CHECK(!validNavigationGridOrder(invalid));
+  const auto fallback = navigationControlBoxes(
+      {0, 0, 100, 100}, NavigationAnchor::TopLeft, 32, 4, 0, 0, 0, NavigationLayout::Grid, invalid
+  );
+  CHECK(fallback.has_value());
+  if (fallback) {
+    CHECK_EQ((*fallback)[static_cast<size_t>(NavigationDirection::Up)].x, 0);
+    CHECK_EQ((*fallback)[static_cast<size_t>(NavigationDirection::Left)].x, 36);
+    CHECK_EQ((*fallback)[static_cast<size_t>(NavigationDirection::Left)].y, 36);
+  }
 }
 
 UMBRIEL_TEST(fullscreenBandPaddingRetainsAtLeastHalfTheGap) {
