@@ -711,6 +711,7 @@ namespace umbriel {
       WheelDirection wheel{};
       uint32_t mouseButton = 0;
       MouseChordMask mouseChord = 0;
+      MouseChordStages mouseChordStages{};
       std::chrono::steady_clock::time_point lastTriggered;
     };
     std::vector<BindCooldown> m_bindCooldowns;
