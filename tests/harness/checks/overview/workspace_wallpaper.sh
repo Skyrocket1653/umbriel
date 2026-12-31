@@ -6,6 +6,7 @@ set -euo pipefail
 readonly LAYER="${UMBRIEL_LAYER_CLIENT:-./build-debug/tests/layer-client}"
 readonly LAYER_LOG="$UMBRIEL_RUNTIME_DIR/wallpaper-background.log"
 readonly BOTTOM_LOG="$UMBRIEL_RUNTIME_DIR/wallpaper-bottom.log"
+readonly NO_WALLPAPER="$UMBRIEL_RUNTIME_DIR/overview-solid-workspace-band.png"
 readonly MIRRORED="$UMBRIEL_RUNTIME_DIR/overview-wallpaper-on.png"
 readonly FLAT="$UMBRIEL_RUNTIME_DIR/overview-wallpaper-off.png"
 readonly HORIZONTAL="$UMBRIEL_RUNTIME_DIR/overview-wallpaper-horizontal.png"
@@ -14,6 +15,9 @@ readonly BASE_CONFIG="$UMBRIEL_RUNTIME_DIR/wallpaper-base.toml"
 
 cp "$UMBRIEL_CONFIG" "$BASE_CONFIG"
 cat >> "$BASE_CONFIG" <<'EOF'
+
+[colors]
+backdrop = "#111111FF"
 
 [colors.overview]
 background_tint = "#00000000"
@@ -47,9 +51,6 @@ start_layer() {
   exit 1
 }
 
-start_layer "$LAYER_LOG" HEADLESS-1 0
-start_layer "$BOTTOM_LOG" HEADLESS-1 0 bottom-layer
-
 # 1280x720 output at zoom 0.5: the only workspace row spans 320,180 to 960,540, so the bottom-layer surface's mirror
 # lands in its top-left corner as a 100x100 square.
 sample_rgb() {
@@ -67,6 +68,23 @@ assert_rgb() {
     exit 1
   fi
 }
+
+# With no desktop surfaces, the solid workspace band must reach the output edges while the gaps
+# above and below preserve the configured backdrop. This catches accidental coupling of the fill
+# to the mirror tree or the desktop preview width.
+"$UMBRIEL" msg overview-open > /dev/null
+"$UMBRIEL" settle
+grim "$NO_WALLPAPER"
+"$UMBRIEL" msg overview-close > /dev/null
+"$UMBRIEL" settle
+assert_rgb "solid workspace left" "$NO_WALLPAPER" 8 352 255 0 0
+assert_rgb "solid workspace center" "$NO_WALLPAPER" 632 352 255 0 0
+assert_rgb "solid workspace right" "$NO_WALLPAPER" 1256 352 255 0 0
+assert_rgb "backdrop above workspace" "$NO_WALLPAPER" 8 40 17 17 17
+assert_rgb "backdrop below workspace" "$NO_WALLPAPER" 1256 650 17 17 17
+
+start_layer "$LAYER_LOG" HEADLESS-1 0
+start_layer "$BOTTOM_LOG" HEADLESS-1 0 bottom-layer
 
 "$UMBRIEL" msg overview-open > /dev/null
 "$UMBRIEL" settle

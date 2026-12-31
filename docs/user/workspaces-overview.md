@@ -35,7 +35,7 @@ right_button_pan = false
 | `shortcut_keys`            | `"1234567890"` | Preferred keys for shortcut badges.                          |
 | `right_button_pan`         | `false`        | Also navigate the overview with a right-button drag.         |
 
-Background blur uses `[appearance.blur]`. Workspace previews cast a shadow according to `[appearance.shadow]`. Preview backgrounds use `colors.overview.workspace_background` when wallpaper mirroring is disabled or no background surface is available.
+Background blur uses `[appearance.blur]`. Workspace previews cast a shadow according to `[appearance.shadow]`. Each workspace band uses `colors.overview.workspace_background` independently of `colors.backdrop`, which remains visible between the bands. Wallpaper mirroring can cover the band color; set `workspace_wallpaper = false` for a solid-color band. To keep the backdrop's original color in the gaps, set `colors.overview.background_tint = "#00000000"`.
 
 Every key except `zoom`, the two scroll factors, and `right_button_pan` also applies to the [spread overview](spread-overview.md#settings), which has its own `[overview.spread]` table.
 
