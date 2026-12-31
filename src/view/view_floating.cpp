@@ -27,8 +27,12 @@ extern "C" {
 namespace umbriel {
   std::array<int, 2> View::floatingRuleSize(const ResolvedWindowRule& rule, const wlr_box& usable) const {
     const SizeHints hints = sizeHints();
-    const int border = rule.borderWidth.value_or(config().appearance.borderWidth)
-        + rule.outerBorderWidth.value_or(config().appearance.outerBorderWidth);
+    const auto& appearance = config().appearance;
+    const int border = cornerFrameWidths(
+        rule.cornerRadius.value_or(appearance.cornerRadius),
+        rule.borderWidth.value_or(appearance.borderWidth),
+        rule.outerBorderWidth.value_or(appearance.outerBorderWidth), appearance.cornerClip
+    ).total();
     const int bar = wantsTitleBar(rule.titleBar.value_or(config().appearance.titleBar.mode))
         ? rule.titleBarHeight.value_or(config().appearance.titleBar.height)
         : 0;

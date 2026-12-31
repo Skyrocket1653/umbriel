@@ -76,6 +76,7 @@ prefer_no_csd = true
 border_width = 2
 outer_border_width = 0
 corner_radius = 10
+corner_clip = "content"
 drag_opacity = 0.75
 opaque_fullscreen = true
 ```
@@ -86,10 +87,20 @@ opaque_fullscreen = true
 | `border_width`       | `2`     | Inner border width in logical pixels.                                                               |
 | `outer_border_width` | `0`     | Outer ring width in logical pixels.                                                                 |
 | `corner_radius`      | `10`    | Radius of the whole decorated window; `0` keeps it square.                                          |
+| `corner_clip`        | `"content"` | `"content"` rounds the client surface; `"border"` rounds the outside frame around square content. |
 | `drag_opacity`       | `0.75`  | Opacity while dragging a window.                                                                    |
 | `opaque_fullscreen`  | `true`  | Draw fullscreen windows over the backdrop and ignore window rule `opacity`.                         |
 
 - Borders draw outside the window content and count in layout spacing.
+- With `corner_clip = "border"`, the configured widths are minimum thicknesses, including at the diagonal corner.
+  The straight sides grow as necessary: for a single band with radius `r` and minimum width `m`, the smallest
+  whole-pixel thickness is `max(m, ceil(r - (r - m) / sqrt(2)))` when `r > m`. For example, radius 14 and
+  minimum width 2 yield straight sides 6 logical pixels wide; minimum width 4 yields 7. If both border bands
+  are present, the outer band keeps its nominal width and the inner band grows around the square client.
+  A zero total border width still makes a borderless window. Tiling reserves the widened global frame width;
+  per-window overrides retain the normal rule behavior of not changing global tile spacing.
+- The setting does not force borders onto real fullscreen or maximized-to-edges windows. Explicit inset borders
+  (including casting indicators) are still drawn over the content at their requested width.
 - A [window rule](window-rules-appearance.md#borders-corners-and-shadow) can override the border widths and corner radius for matching windows.
 - With `opaque_fullscreen = false`, a translucent fullscreen window shows the desktop behind it and can be blurred.
 

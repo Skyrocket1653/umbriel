@@ -82,6 +82,8 @@ files = []
 
 # ==============================================================================
 # Appearance
+# [appearance]
+# corner_clip = "border" # Keep rectangular client content, grow the border to its minimum corner thickness.
 # Blur uses a smaller radius than the built-in default.
 # https://docs.noctalia.dev/umbriel/appearance/
 #
