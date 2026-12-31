@@ -166,6 +166,38 @@ UMBRIEL_TEST(rejectsBareWheelAndMouseBinds) {
   CHECK(!parseChord("MouseLeft", bind));
 }
 
+UMBRIEL_TEST(explicitMouseChordSelectsBufferedButtons) {
+  using umbriel::mouseChordBit;
+  const auto bind = chord("[MouseLeft]+[MouseRight]+{MouseMiddle}");
+  CHECK_EQ(bind.mouseChord, mouseChordBit(BTN_LEFT) | mouseChordBit(BTN_RIGHT) | mouseChordBit(BTN_MIDDLE));
+  CHECK_EQ(bind.bufferedMouseButtons, mouseChordBit(BTN_MIDDLE));
+  CHECK_EQ(bind.chordBufferMs, 5);
+  CHECK(!bind.repeat);
+  CHECK_EQ(bind.mouseButton, uint32_t{0});
+  const auto both = chord("{MouseBack}+{MouseForward}");
+  CHECK_EQ(both.mouseChord, both.bufferedMouseButtons);
+  const auto unbuffered = chord("[MouseLeft]+MouseRight");
+  CHECK_EQ(unbuffered.chordBufferMs, 0);
+  CHECK_EQ(unbuffered.bufferedMouseButtons, uint32_t{0});
+  const auto modified = chord("[Mod]+[Ctrl]+[MouseLeft]+{MouseRight}");
+  CHECK(modified.useMod);
+  CHECK_EQ(modified.modifiers, uint32_t{WLR_MODIFIER_CTRL});
+  CHECK_EQ(chord("[Mod]+[Ctrl]+q"), chord("Mod+Ctrl+q"));
+  CHECK_EQ(chord("[Mod]+MouseLeft"), chord("Mod+MouseLeft"));
+}
+
+UMBRIEL_TEST(rejectsAmbiguousOrMalformedExplicitChords) {
+  Keybind bind;
+  for (const auto* invalid : {
+      "MouseLeft+MouseRight", "[MouseLeft]+MouseRight+MouseMiddle", "[MouseLeft]+{MouseLeft}",
+      "[MouseLeft+MouseRight]", "{MouseLeft+MouseRight}", "[Mod+Ctrl]+q",
+      "[Mod]+[Mod]+q", "[MouseLeft]+q", "{Mod}+q", "{q}+{w}", "[MouseLeft]", "{MouseMiddle}",
+      "[MouseLeft]+[MouseRight", "[MouseLeft]+{MouseRight]", "MouseLeft+MouseRight+{MouseMiddle}",
+  }) {
+    CHECK(!parseChord(invalid, bind));
+  }
+}
+
 // parseChord: submaps
 UMBRIEL_TEST(parsesSubmapPrefix) {
   const Keybind bind = chord("submap[resize],Mod+h");

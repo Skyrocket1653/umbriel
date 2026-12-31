@@ -78,6 +78,7 @@ namespace umbriel {
         || !parseChord(chord, bind)
         || bind.modifierOnly
         || bind.mouseButton != 0
+        || bind.mouseChord != 0
         || bind.wheel != WheelDirection::None
         || !bind.submap.empty()
         || (bind.useMod && modKey == 0)) {
