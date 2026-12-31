@@ -13,6 +13,7 @@ namespace umbriel {
   // their own trees under them.
   enum class SceneRoot : uint8_t {
     ShellBackground,
+    OverviewBackdrop, // the backdrop exposed between workspace bands
     OverviewBlur, // overview wallpaper blur: above the background so bottom-layer surfaces stay sharp
     ShellBottom,
     Windows,
