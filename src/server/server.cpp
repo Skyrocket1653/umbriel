@@ -1655,7 +1655,7 @@ namespace umbriel {
     const int top = m_captured.height > 0
         ? static_cast<int>(std::lround(static_cast<double>(m_topExtension) * height / m_captured.height))
         : 0;
-    BorderRing ring = makeBorderRing(width, height + top, radius, innerWidth, outerWidth, padding);
+    BorderRing ring = makeBorderRing(width, height + top, radius, innerWidth, outerWidth, padding, captured.cornerClip);
     ring.box.y -= top;
     const bool ringVisible = innerWidth + outerWidth > 0;
     wlr_box treeClip = m_borders.empty() || !ringVisible ? wlr_box{0, -top, width, height + top} : ring.box;
