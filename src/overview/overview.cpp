@@ -592,7 +592,89 @@ namespace umbriel {
             static_cast<double>(card.box.width), static_cast<double>(card.box.height),
         }
     );
-    if (!m_spread && drawnFrame > reservedFrame) {
+    // A scrolling column containing one visible tile has no cross-axis neighbour.
+    // Its primary-axis footprint must match the desktop projection exactly; the
+    // extra workspace band height/width is expressly available for the other axis.
+    const Workspace* workspace = view->workspace();
+    const ScrollingLayout* strip = workspace != nullptr && view->tiled() ? workspace->scrollingLayout() : nullptr;
+    bool singleLane = edgePreview || (&card == m_dragCard && card.stripSingleLane);
+    if (strip != nullptr && !singleLane && &card != m_dragCard) {
+      const int column = strip->columnOf(view);
+      if (column >= 0 && static_cast<size_t>(column) < strip->columns().size()) {
+        const auto& lane = strip->columns()[static_cast<size_t>(column)];
+        int visible = 0;
+        for (size_t row = 0; row < lane.views.size(); ++row) {
+          visible += lane.views[row] != nullptr && !lane.tabs.hidden(row);
+        }
+        singleLane = visible == 1;
+      }
+    }
+    if (&card != m_dragCard) {
+      card.stripSingleLane = strip != nullptr && singleLane;
+    }
+    const bool fitStrip = !m_spread && strip != nullptr && singleLane && drawnFrame > 0 && progress > 0.0;
+    if (fitStrip) {
+      const bool vertical = workspace->scrollingVertical();
+      // Project the live outer frame directly onto the output's physical pixel grid.
+      // Independently snapping its content and adding a scaled border can be off by
+      // a pixel, even when the real desktop gap is identical.
+      const double liveBorder = decorated && !inset && style != BorderStyle::Off ? total : 0.0;
+      const int titleBar = view->titleBarHeight();
+      wlr_fbox frameWorld = view->fractionalPresentedBox();
+      frameWorld.x -= liveBorder;
+      frameWorld.y -= liveBorder + titleBar;
+      frameWorld.width += 2.0 * liveBorder;
+      frameWorld.height += 2.0 * liveBorder + titleBar;
+      wlr_fbox target = projectPreviewBox(metrics, frameWorld, workspaceScroll, card.workspaceIndex);
+      if (&card == m_dragCard) {
+        target.x = card.presentedBox.x - reservedFrame;
+        target.y = card.presentedBox.y - reservedFrame - titleBar * frameZoom;
+        target.width = card.presentedBox.width + 2.0 * reservedFrame;
+        target.height = card.presentedBox.height + 2.0 * reservedFrame + titleBar * frameZoom;
+      }
+      // Only expand perpendicular to the strip. If this is the workspace axis,
+      // use the actual band padding; otherwise the band already spans the output
+      // along that axis and there is no adjacent workspace to consume.
+      const bool crossIsWorkspaceAxis = vertical == (metrics.axis == WorkspaceAxis::Horizontal);
+      const double crossAllowance = crossIsWorkspaceAxis ? workspaceBandPadding(metrics)
+          : static_cast<double>(drawnFrame);
+      if (vertical) {
+        target.x -= crossAllowance;
+        target.width += 2.0 * crossAllowance;
+      } else {
+        target.y -= crossAllowance;
+        target.height += 2.0 * crossAllowance;
+      }
+
+      const int originalTitleBar = static_cast<int>(std::lround(titleBar * frameZoom));
+      const double localScale = std::min(
+          previewFrameAxisLocalScale(card.presentedBox.width, pose.box.width, target.width, drawnFrame),
+          previewFrameAxisLocalScale(card.presentedBox.height, pose.box.height, target.height, drawnFrame, originalTitleBar)
+      );
+      z *= localScale;
+      card.box.width = std::max(1, static_cast<int>(std::lround(world.width * z)));
+      card.box.height = std::max(1, static_cast<int>(std::lround(world.height * z)));
+      const int fittedTitleBar = static_cast<int>(std::lround(titleBar * z));
+      const double presentationScale = std::min(
+          previewFrameAxisPresentationScale(card.presentedBox.width, card.box.width, target.width, drawnFrame),
+          previewFrameAxisPresentationScale(
+              card.presentedBox.height, card.box.height, target.height, drawnFrame, fittedTitleBar
+          )
+      );
+      const double width = card.presentedBox.width * presentationScale;
+      const double height = card.presentedBox.height * presentationScale;
+      const double sy = height / card.box.height;
+      if (&card != m_dragCard) {
+        // Align the centre of the actual rendered frame, not its content, to
+        // the target. Along the strip the outer edges meet the snapped target.
+        card.presentedBox.x = target.x + (target.width - width) / 2.0;
+        card.presentedBox.y = target.y + (target.height - height + fittedTitleBar * sy) / 2.0;
+      }
+      card.presentedBox.width = width;
+      card.presentedBox.height = height;
+      card.box.x = static_cast<int>(std::lround(card.presentedBox.x));
+      card.box.y = static_cast<int>(std::lround(card.presentedBox.y));
+    } else if (!m_spread && drawnFrame > reservedFrame) {
       const double scale = previewFrameContentScale(pose.box.width, pose.box.height, reservedFrame, drawnFrame);
       z *= scale;
       card.box.width = std::max(1, static_cast<int>(std::lround(world.width * z)));
