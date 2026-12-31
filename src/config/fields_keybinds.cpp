@@ -73,7 +73,8 @@ namespace umbriel {
             && left.keysym == right.keysym
             && left.wheel == right.wheel
             && left.mouseButton == right.mouseButton
-            && left.mouseChord == right.mouseChord;
+            && left.mouseChord == right.mouseChord
+            && left.mouseChordStages == right.mouseChordStages;
       };
       for (const auto& [key, entry] : section.table()) {
         const std::string chord(key.str());
