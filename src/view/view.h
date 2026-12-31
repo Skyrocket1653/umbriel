@@ -1122,6 +1122,8 @@ namespace umbriel {
       bool prepared = false;
     };
     std::optional<XwaylandPointerResume> m_xwaylandPointerResume;
+    // Last physical pointer position in this Wayland window, in logical window-relative coordinates.
+    std::optional<std::array<double, 2>> m_lastPointerPosition;
     double m_xScale = 1.0;
     // Keep the requested offset even when an output edge constrains the tool.
     FloatingPoint m_xUtilityOffset;
