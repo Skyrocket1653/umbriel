@@ -198,6 +198,41 @@ UMBRIEL_TEST(rejectsAmbiguousOrMalformedExplicitChords) {
   }
 }
 
+UMBRIEL_TEST(parsesOrderedMouseChordStages) {
+  using umbriel::mouseChordBit;
+  const auto left = mouseChordBit(BTN_LEFT);
+  const auto right = mouseChordBit(BTN_RIGHT);
+  const auto middle = mouseChordBit(BTN_MIDDLE);
+  const auto bind = chord("{MouseMiddle}>[MouseLeft]+[MouseRight]");
+  CHECK_EQ(bind.mouseChord, left | right | middle);
+  CHECK_EQ(bind.mouseChordStages, (umbriel::MouseChordStages{middle, left | right}));
+  CHECK_EQ(bind.bufferedMouseButtons, middle);
+  CHECK_EQ(bind.chordBufferMs, 5);
+  CHECK_EQ(bind, chord("{MouseMiddle}>[MouseRight]+[MouseLeft]"));
+  CHECK(!(bind == chord("[MouseLeft]+[MouseRight]>{MouseMiddle}")));
+  CHECK_EQ(chord("[MouseLeft]+[MouseRight]+{MouseMiddle}").mouseChordStages, (umbriel::MouseChordStages{}));
+  const auto modified = chord("[Mod]+[Ctrl]+{MouseMiddle}>[MouseLeft]>[MouseRight]");
+  CHECK(modified.useMod);
+  CHECK_EQ(modified.modifiers, uint32_t{WLR_MODIFIER_CTRL});
+  CHECK_EQ(modified.mouseChordStages, (umbriel::MouseChordStages{middle, left, right}));
+  const auto four = chord("{MouseBack}+{MouseForward}>[MouseLeft]+[MouseRight]");
+  CHECK_EQ(four.mouseChordStages, (umbriel::MouseChordStages{mouseChordBit(BTN_SIDE) | mouseChordBit(BTN_EXTRA), left | right}));
+}
+
+UMBRIEL_TEST(rejectsMalformedOrderedChords) {
+  Keybind bind;
+  for (const auto* invalid : {
+      ">{MouseMiddle}+[MouseLeft]", "{MouseMiddle}>", "{MouseMiddle}>>[MouseLeft]",
+      "{MouseMiddle}+>[MouseLeft]", "{MouseMiddle}>+[MouseLeft]",
+      "{MouseMiddle}>[MouseMiddle]", "[Mod]>{MouseMiddle}+[MouseLeft]",
+      "{MouseMiddle}>[Mod]+[MouseLeft]", "{MouseMiddle}>q", "MouseLeft>MouseRight",
+      "[Mod]>q", "{MouseMiddle}>[[MouseLeft]]",
+      "{MouseMiddle}>[MouseLeft]>[MouseRight]>[MouseBack]>[MouseForward]>[MouseLeft]",
+  }) {
+    CHECK(!parseChord(invalid, bind));
+  }
+}
+
 // parseChord: submaps
 UMBRIEL_TEST(parsesSubmapPrefix) {
   const Keybind bind = chord("submap[resize],Mod+h");

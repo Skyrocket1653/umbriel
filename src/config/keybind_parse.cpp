@@ -103,18 +103,25 @@ namespace umbriel {
       return true;
     }
 
-    bool splitChordTokens(std::string_view chord, std::vector<std::string_view>& tokens) {
+    bool splitChordTokens(
+        std::string_view chord, std::vector<std::string_view>& tokens, std::vector<size_t>& tokenStages
+    ) {
       size_t start = 0;
+      size_t stage = 0;
       while (start <= chord.size()) {
-        const size_t separator = chord.find('+', start);
+        const size_t separator = chord.find_first_of("+>", start);
         const size_t end = separator == std::string_view::npos ? chord.size() : separator;
         const std::string_view token = chord.substr(start, end - start);
-        if (token.empty()) {
+        if (token.empty() || stage >= kMouseChordButtons.size()) {
           return false;
         }
         tokens.push_back(token);
+        tokenStages.push_back(stage);
         if (separator == std::string_view::npos) {
           break;
+        }
+        if (chord[separator] == '>') {
+          ++stage;
         }
         start = separator + 1;
       }
@@ -862,13 +869,14 @@ namespace umbriel {
     }
 
     std::vector<std::string_view> tokens;
-    if (!splitChordTokens(chord, tokens)) {
+    std::vector<size_t> tokenStages;
+    if (!splitChordTokens(chord, tokens, tokenStages)) {
       return false;
     }
-    // Explicit mouse chords are symmetric: every button is a held condition,
-    // the final press (in any order) completes the chord. Brackets identify
-    // unbuffered held inputs; braces mark only the inputs to defer.
-    const bool explicitChord = std::ranges::any_of(tokens, [](std::string_view token) {
+    // Plus joins simultaneous inputs, greater-than starts a later stage.
+    // Brackets identify unbuffered held inputs; braces mark inputs to defer.
+    const bool ordered = tokenStages.back() != 0;
+    const bool explicitChord = ordered || std::ranges::any_of(tokens, [](std::string_view token) {
       return token.find_first_of("[]{}") != std::string_view::npos;
     });
     if (explicitChord) {
@@ -876,7 +884,9 @@ namespace umbriel {
       size_t bareButtons = 0;
       bool mouseAnnotation = false;
       bool validMouse = true;
-      for (auto token : tokens) {
+      for (size_t i = 0; i < tokens.size(); ++i) {
+        auto token = tokens[i];
+        const size_t stage = tokenStages[i];
         const bool held = token.starts_with('[') && token.ends_with(']');
         const bool buffered = token.starts_with('{') && token.ends_with('}');
         if (held || buffered) {
@@ -890,6 +900,9 @@ namespace umbriel {
             return false;
           }
           candidate.mouseChord |= bit;
+          if (ordered) {
+            candidate.mouseChordStages[stage] |= bit;
+          }
           mouseAnnotation |= held || buffered;
           if (buffered) {
             candidate.bufferedMouseButtons |= bit;
@@ -897,7 +910,7 @@ namespace umbriel {
         } else {
           const auto before = candidate.modifiers;
           const bool usedMod = candidate.useMod;
-          if (buffered || !applyModifier(token, candidate)) {
+          if (buffered || stage != 0 || !applyModifier(token, candidate)) {
             validMouse = false;
           } else if (before == candidate.modifiers && usedMod == candidate.useMod) {
             return false;
@@ -909,10 +922,16 @@ namespace umbriel {
                             && !candidate.useMod && candidate.modifiers == 0)) {
           return false;
         }
+        if (ordered && mouseChordStageCount(candidate.mouseChordStages) != tokenStages.back() + 1) {
+          return false; // every ordered stage must contain a mouse button
+        }
         candidate.chordBufferMs = candidate.bufferedMouseButtons != 0 ? 5 : 0;
         candidate.repeat = false;
         output = std::move(candidate);
         return true;
+      }
+      if (ordered) {
+        return false; // stage ordering is supported only for explicit mouse chords
       }
       // Explicitly enclosed keyboard modifiers use the existing keyboard
       // parser below. A bracketed ordinary key or a buffered keyboard input
