@@ -86,7 +86,7 @@ multi-button chords, and buffered keyboard inputs are rejected with a warning.
 ```
 
 All required mouse buttons must be simultaneously held on the same pointer;
-the final press completes the chord, regardless of press order. Keyboard modifiers
+the final press completes the chord, regardless of press order unless stages are specified. Keyboard modifiers
 must be held at completion. The action fires once until all participating mouse
 buttons have been released. These chords support press actions only; release
 actions and the single-button `layout-scroll-drag` action remain available through
@@ -106,6 +106,27 @@ and on lock/capture transitions, so a delayed click cannot target a new client.
 The delay is not a deadline for completing the chord. Unbuffered buttons have no
 added waiting interval; applications may see earlier unbuffered or expired
 presses before the chord completes.
+
+### Ordered mouse chords
+
+Use `>` to separate press stages and `+` for buttons in any order within a stage.
+
+```toml
+"{MouseMiddle}>[MouseLeft]+[MouseRight]" = { action = "overview-toggle", allow_when_inhibited = true }
+"{MouseBack}+{MouseForward}>[MouseLeft]+[MouseRight]" = { action = "overview-toggle" }
+"[Mod]+{MouseMiddle}>[MouseLeft]>[MouseRight]" = "overview-toggle"
+```
+
+Every button in an earlier stage must be pressed and remain held before any
+button in the next stage is pressed. A button already held too early must be
+released and pressed again in the correct order. Each stage needs at least one
+mouse button; keyboard modifiers may only appear in the first stage and are
+checked at completion, not as ordered presses.
+
+Ordering is independent of buffering: a middle click whose buffer expired can
+still initiate the chord while held. The braces buffer only the enclosed
+buttons. Replace an unordered binding with its ordered equivalent rather than
+keeping both if the unwanted press order must never trigger the action.
 
 ## Consumed input
 
