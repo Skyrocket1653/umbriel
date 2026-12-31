@@ -288,6 +288,8 @@ namespace umbriel {
       std::vector<std::unique_ptr<CardSurface>> surfaces;
       wlr_box box{}; // content box in layout coordinates
       wlr_fbox presentedBox{};
+      // Retain the lane fit while a drag temporarily detaches the tile from its column.
+      bool stripSingleLane = false;
       wlr_scene_tree* badge = nullptr;
       wlr_scene_rect* badgeRect = nullptr;
       wlr_scene_buffer* badgeText = nullptr;
