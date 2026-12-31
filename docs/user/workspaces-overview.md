@@ -25,6 +25,7 @@ fullscreen_focus_border = true
 [overview.navigation_controls]
 enabled = false
 anchor = "bottom_right"
+layout = "dpad"
 button_size = 32
 gap = 4
 margin = 16
@@ -61,6 +62,16 @@ nothing. Clicking and releasing on different buttons cancels the action; the con
 `bottom_right` or `custom`. Custom `x` and `y` specify the upper-left corner of the control in logical pixels relative
 to the output's usable area, clamped within it. `button_size`, `gap` and `margin` are logical pixels.
 The controls use existing title-bar background and primary text colors, with no new palette required.
+Choose `layout = "dpad"` (default) for the original directional arrangement, or `layout = "grid"` for a compact
+two-by-two grid. The buttons retain the same directional actions in either layout:
+
+```text
+dpad          grid
+    ↑         ↑ →
+  ← ↓ →       ← ↓
+```
+
+All anchors, custom coordinates, button sizes, spacing and margins work with both layouts.
 
 Fullscreen cards can round while entering the workspace overview, returning to square
 on exit. They obey `appearance.corner_clip`. The `content` mode clips only the mirror, while `border`
