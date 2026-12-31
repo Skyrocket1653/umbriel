@@ -13,6 +13,7 @@
 #include "overview/navigation_controls.h"
 #include "scene/ssd_frame_geometry.h"
 #include "view/window_region.h"
+#include "view/corner_clip.h"
 
 #include <algorithm>
 #include <array>
@@ -1027,6 +1028,7 @@ namespace umbriel {
       int borderWidth = 2;
       int outerBorderWidth = 0;
       int cornerRadius = 10;
+      CornerClip cornerClip = CornerClip::Content;
       double dragOpacity = 0.75;
       // Fullscreen windows ignore window rule opacity and draw over the backdrop. When false, a fullscreen window with
       // rule or client transparency shows the desktop instead.
@@ -1083,7 +1085,8 @@ namespace umbriel {
       } tabBar;
       bool preferNoCsd = true;
 
-      int totalBorderWidth() const { return borderWidth + outerBorderWidth; }
+      FrameWidths frameWidths() const { return cornerFrameWidths(cornerRadius, borderWidth, outerBorderWidth, cornerClip); }
+      int totalBorderWidth() const { return frameWidths().total(); }
       bool operator==(const Appearance&) const = default;
     } appearance;
 
