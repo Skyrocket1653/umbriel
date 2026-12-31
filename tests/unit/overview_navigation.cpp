@@ -108,6 +108,59 @@ UMBRIEL_TEST(navigationControlsRespectAnchorsAndUsableArea) {
   CHECK(!navigationControlBoxes({0, 0, 80, 60}, NavigationAnchor::Center, 32, 4, 0, 0, 0));
 }
 
+UMBRIEL_TEST(gridControlLayoutKeepsDirectionIndicesAndDistinctHitBoxes) {
+  using namespace umbriel;
+  const auto boxes = navigationControlBoxes(
+      {0, 0, 2560, 1440}, NavigationAnchor::BottomRight, 64, 10, 16, 0, 0, NavigationLayout::Grid
+  );
+  CHECK(boxes.has_value());
+  if (!boxes) {
+    return;
+  }
+  const auto& up = (*boxes)[static_cast<size_t>(NavigationDirection::Up)];
+  const auto& left = (*boxes)[static_cast<size_t>(NavigationDirection::Left)];
+  const auto& down = (*boxes)[static_cast<size_t>(NavigationDirection::Down)];
+  const auto& right = (*boxes)[static_cast<size_t>(NavigationDirection::Right)];
+  CHECK_EQ(up.x, 2406);
+  CHECK_EQ(up.y, 1286);
+  CHECK_EQ(left.x, up.x);
+  CHECK_EQ(left.y, up.y + 74);
+  CHECK_EQ(right.x, up.x + 74);
+  CHECK_EQ(right.y, up.y);
+  CHECK_EQ(down.x, right.x);
+  CHECK_EQ(down.y, left.y);
+  CHECK_EQ(down.x + down.width, 2544);
+  CHECK_EQ(down.y + down.height, 1424);
+  for (size_t i = 0; i < boxes->size(); ++i) {
+    const auto& box = (*boxes)[i];
+    for (size_t j = 0; j < boxes->size(); ++j) {
+      CHECK_EQ((*boxes)[j].contains(box.x + 32, box.y + 32), i == j);
+    }
+    // The spacing between buttons is not a clickable surface.
+    CHECK(!box.contains(up.x + 64, up.y + 64));
+  }
+}
+
+UMBRIEL_TEST(gridControlsFitSmallerOutputsAndRespectAnchors) {
+  using namespace umbriel;
+  const NavigationBox area{-100, 25, 80, 80};
+  for (const auto anchor : {NavigationAnchor::TopLeft, NavigationAnchor::Top, NavigationAnchor::TopRight,
+                            NavigationAnchor::Left, NavigationAnchor::Center, NavigationAnchor::Right,
+                            NavigationAnchor::BottomLeft, NavigationAnchor::Bottom, NavigationAnchor::BottomRight,
+                            NavigationAnchor::Custom}) {
+    const auto boxes = navigationControlBoxes(area, anchor, 32, 4, 16, 90000, -100, NavigationLayout::Grid);
+    CHECK(boxes.has_value());
+    if (boxes) {
+      for (const auto& box : *boxes) {
+        CHECK(area.contains(box.x, box.y));
+        CHECK(area.contains(box.x + box.width - 1, box.y + box.height - 1));
+      }
+    }
+  }
+  CHECK(!navigationControlBoxes(area, NavigationAnchor::Center, 32, 4, 0, 0, 0, NavigationLayout::Dpad));
+  CHECK(!navigationControlBoxes({0, 0, 67, 68}, NavigationAnchor::Center, 32, 4, 0, 0, 0, NavigationLayout::Grid));
+}
+
 UMBRIEL_TEST(fullscreenBandPaddingRetainsAtLeastHalfTheGap) {
   using umbriel::overviewBandPadding;
   CHECK_NEAR(overviewBandPadding(57.6, 0.4, 0.4, 10, 4), 5.6, 0.00001);
