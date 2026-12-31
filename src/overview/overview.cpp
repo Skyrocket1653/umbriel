@@ -1,6 +1,7 @@
 #include "overview/overview.h"
 
 #include "overview/preview_geometry.h"
+#include "overview/preview_frame_spacing.h"
 #include "overview/wallpaper_tiles.h"
 extern "C" {
 #include <umbrielfx/render/effect.h>
@@ -535,34 +536,16 @@ namespace umbriel {
     }
     const CardPose pose =
         m_spread ? spreadCardPose(card, metrics, world) : workspaceCardPose(card, metrics, workspaceScroll, world);
-    const double z = pose.zoom;
-    card.box = pose.box;
-    card.presentedBox = pose.presented.value_or(
-        wlr_fbox{
-            static_cast<double>(card.box.x),
-            static_cast<double>(card.box.y),
-            static_cast<double>(card.box.width),
-            static_cast<double>(card.box.height),
-        }
-    );
-    const int contentW = card.box.width;
-    const int contentH = card.box.height;
-    wlr_scene_node_set_position(&card.tree->node, card.box.x, card.box.y);
-    presentPreviewNode(&card.tree->node, card.box, card.presentedBox);
-    wlr_scene_tree_set_clip(card.tree, pose.clip ? &*pose.clip : nullptr);
-    const float cardOpacity = pose.opacity;
-    layoutCardShadow(card, z, pose.shadowAlpha);
-    const float presentedOpacity = view->presentedOpacity() * cardOpacity;
-
+    const double frameZoom = pose.zoom;
     const int borderWidth = view->decorationBorderWidth();
     const int outerBorderWidth = view->decorationOuterBorderWidth();
     const int total = borderWidth + outerBorderWidth;
     const bool decorated = !view->currentFullscreen() && !view->maximizedToEdges();
     const CornerClip clip = view->decorationCornerClip();
     const bool preserveContent = clip == CornerClip::Border;
-    const int scaledRadius = static_cast<int>(std::lround(view->decorationCornerRadius() * z));
-    const auto scaledWidth = [z](int width) {
-      return width > 0 ? std::max(1, static_cast<int>(std::lround(width * z))) : 0;
+    const int scaledRadius = static_cast<int>(std::lround(view->decorationCornerRadius() * frameZoom));
+    const auto scaledWidth = [frameZoom](int width) {
+      return width > 0 ? std::max(1, static_cast<int>(std::lround(width * frameZoom))) : 0;
     };
     const auto& rule = view->resolvedRules();
     const auto style = rule.borderStyle.value_or(BorderStyle::Solid);
@@ -594,6 +577,51 @@ namespace umbriel {
     const int outerWidth = widths.outer;
     const int surfaceRadius = preserveContent ? 0
         : nestedRadius(outerRadius, decorated ? widths.total() : focusRingWidth);
+    // The projected desktop geometry already reserves its live border, but not a fullscreen
+    // preview's new exterior ring or the extra pixels introduced by rounding preview widths.
+    // Fit the mirror into that same outer footprint, not into the space between neighbouring cards.
+    // Reserve the potential focus ring even while unfocused so focus changes do not resize a card.
+    const int drawnFrame = edgePreview ? focusRingWidth
+        : decorated && !inset && style != BorderStyle::Off ? widths.total() : 0;
+    const double reservedFrame = decorated && !inset && style != BorderStyle::Off ? total * frameZoom : 0.0;
+    double z = frameZoom;
+    card.box = pose.box;
+    card.presentedBox = pose.presented.value_or(
+        wlr_fbox{
+            static_cast<double>(card.box.x), static_cast<double>(card.box.y),
+            static_cast<double>(card.box.width), static_cast<double>(card.box.height),
+        }
+    );
+    if (!m_spread && drawnFrame > reservedFrame) {
+      const double scale = previewFrameContentScale(pose.box.width, pose.box.height, reservedFrame, drawnFrame);
+      z *= scale;
+      card.box.width = std::max(1, static_cast<int>(std::lround(world.width * z)));
+      card.box.height = std::max(1, static_cast<int>(std::lround(world.height * z)));
+      // Account for the exact local integer size and the fractional scene transform:
+      // the outer edge (including the ring) must stay inside the original footprint.
+      const double presentationScale = previewFramePresentationScale(
+          pose.box.width, pose.box.height, card.box.width, card.box.height, reservedFrame, drawnFrame
+      );
+      const double width = card.presentedBox.width * presentationScale;
+      const double height = card.presentedBox.height * presentationScale;
+      if (&card != m_dragCard) {
+        card.presentedBox.x += (card.presentedBox.width - width) / 2.0;
+        card.presentedBox.y += (card.presentedBox.height - height) / 2.0;
+      }
+      card.presentedBox.width = width;
+      card.presentedBox.height = height;
+      card.box.x = static_cast<int>(std::lround(card.presentedBox.x));
+      card.box.y = static_cast<int>(std::lround(card.presentedBox.y));
+    }
+    const int contentW = card.box.width;
+    const int contentH = card.box.height;
+    wlr_scene_node_set_position(&card.tree->node, card.box.x, card.box.y);
+    presentPreviewNode(&card.tree->node, card.box, card.presentedBox);
+    wlr_scene_tree_set_clip(card.tree, pose.clip ? &*pose.clip : nullptr);
+    const float cardOpacity = pose.opacity;
+    layoutCardShadow(card, z, pose.shadowAlpha);
+    const float presentedOpacity = view->presentedOpacity() * cardOpacity;
+
     const int insetWidth = std::min(
         scaledWidth(rule.borderWidth.value_or(config().appearance.borderWidth)), (std::min(contentW, contentH) - 1) / 2
     );
