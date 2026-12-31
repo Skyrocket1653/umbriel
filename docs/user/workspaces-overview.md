@@ -27,6 +27,16 @@ enabled = true
 anchor = "bottom_right"
 layout = "grid"
 grid_order = ["up", "right", "down", "left"]
+window_grid_order = ["up", "right", "down", "left"]
+management_enabled = true
+create_and_move = false
+group_order = ["navigate_window", "move_window", "navigate_workspace", "reorder_workspace", "create_workspace", "create_and_move"]
+workspace_navigation_order = ["up", "down"]
+reorder_order = ["up", "down"]
+create_order = ["up", "down"]
+create_and_move_order = ["up", "down"]
+group_gap = 12
+section_gap = 20
 opacity = 1.0
 blur = false
 blur_strength = 1.0
@@ -57,29 +67,43 @@ Every key except `zoom`, the two scroll factors, `right_button_pan`, `fullscreen
 
 ### Navigation controls
 
-The four navigation controls are enabled by default on each output in the workspace overview only.
-Set `enabled = false` to hide them.
-A click focuses a neighboring window, keeping the overview open. At the end of the layout, a direction along the
-workspace axis selects the next or previous workspace, retaining its last focused window. Other edge clicks do
+The controls are enabled by default on each output in the workspace overview only.
+Set `enabled = false` to hide the entire grid, or `management_enabled = false` to retain only the four focus
+buttons. A click focuses a neighboring window, keeping the overview open. At the end of the layout, a direction along
+the workspace axis selects the next or previous workspace, retaining its last focused window. Other edge clicks do
 nothing. Clicking and releasing on different buttons cancels the action; the control does not receive card drags.
 
+The controls form a two-row grid of groups, in this default order:
+
+| Group | Buttons | Behavior |
+| --- | --- | --- |
+| `navigate_window` | Up, right / down, left | Focus neighboring windows or workspaces. |
+| `move_window` | Up, right / down, left | Move the focused window vertically (or to an adjacent workspace); horizontally consume into or expel from a column. |
+| `navigate_workspace` | Up / down | Select the previous or next workspace directly. |
+| `reorder_workspace` | Up / down | Move the active workspace up or down. |
+| `create_workspace` | Up / down | Insert and focus an empty workspace above or below the active one. |
+| `create_and_move` | Up / down | Insert a new workspace and move the focused window into it, atomically. Optional; enable with `create_and_move = true`. |
+
+A titlebar in the move-window icon identifies a window, while a plain rectangle identifies a workspace. A dashed
+rectangle and plus represent a workspace being created; the optional combined icon contains a titlebar window in
+the new workspace. Management buttons dispatch the existing compositor actions, so their restrictions remain
+unchanged (for example, workspace creation requires a dynamic output).
+
+`group_order` lists all six groups exactly once, left to right, including the optional group even when hidden.
+`grid_order` and `window_grid_order` independently arrange the four directions in row-major order:
+top-left, top-right, bottom-left, bottom-right. Each must contain up, right, down and left exactly once.
+`workspace_navigation_order`, `reorder_order`, `create_order` and `create_and_move_order` independently arrange each two-button group
+top to bottom, with up and down exactly once. Invalid orders are ignored with a configuration warning.
+The previous D-pad layout is no longer displayed; legacy `layout = "dpad"` is accepted as an alias for grid.
+
 `anchor` accepts `top_left`, `top`, `top_right`, `left`, `center`, `right`, `bottom_left`, `bottom`,
-`bottom_right` or `custom`. Custom `x` and `y` specify the upper-left corner of the control in logical pixels relative
-to the output's usable area, clamped within it. `button_size`, `gap` and `margin` are logical pixels.
+`bottom_right` or `custom`. Custom `x` and `y` specify the upper-left corner of the entire grid in logical pixels
+relative to the output's usable area, clamped within it. `button_size`, `gap` (within groups),
+`group_gap` (between groups of the same category), `section_gap` (between window and workspace categories) and
+`margin` are logical pixels. Both group and section spacing follow the configured group order. On outputs too narrow for the entire grid, the
+optional combined group is dropped first, then the management groups; basic navigation remains wherever it fits.
+
 The controls use existing title-bar background and primary text colors, with no new palette required.
-Choose `layout = "grid"` (default) for a compact two-by-two grid or `layout = "dpad"` for the original
-directional arrangement. Set `grid_order` to four distinct directions in row-major order: top-left, top-right,
-bottom-left, bottom-right. All four of `"up"`, `"right"`, `"down"` and `"left"` must appear exactly once.
-Invalid orders are ignored with a configuration warning. The order has no effect on the D-pad layout.
-The buttons retain their directional actions in every arrangement:
-
-```text
-dpad          grid
-    ↑         ↑ →
-  ← ↓ →       ↓ ←
-```
-
-All anchors, custom coordinates, button sizes, spacing and margins work with both layouts.
 `opacity` sets the overall opacity of the buttons (0 to 1; zero also disables their input).
 Set `blur = true` to blur the content directly behind the rounded buttons independently of desktop/window
 blur; `blur_strength` (0 to 1) controls the strength. The blur uses the radius, passes and other tuning from
