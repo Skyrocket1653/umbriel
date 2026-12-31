@@ -595,7 +595,11 @@ blur_optimized = false
 # [overview.navigation_controls]
 # enabled = true
 # anchor = "bottom_right"
-# layout = "dpad" # "dpad" or "grid" (2x2)
+# layout = "grid" # "grid" (2x2) or "dpad"
+# grid_order = ["up", "right", "down", "left"] # Top-left, top-right, bottom-left, bottom-right.
+# opacity = 1.0
+# blur = false
+# blur_strength = 1.0
 # button_size = 32
 # gap = 4
 # margin = 16

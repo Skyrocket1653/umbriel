@@ -23,9 +23,13 @@ right_button_pan = false
 fullscreen_focus_border = true
 
 [overview.navigation_controls]
-enabled = false
+enabled = true
 anchor = "bottom_right"
-layout = "dpad"
+layout = "grid"
+grid_order = ["up", "right", "down", "left"]
+opacity = 1.0
+blur = false
+blur_strength = 1.0
 button_size = 32
 gap = 4
 margin = 16
@@ -53,7 +57,8 @@ Every key except `zoom`, the two scroll factors, `right_button_pan`, `fullscreen
 
 ### Navigation controls
 
-Enable `[overview.navigation_controls]` to show four small chevrons on each output in the workspace overview only.
+The four navigation controls are enabled by default on each output in the workspace overview only.
+Set `enabled = false` to hide them.
 A click focuses a neighboring window, keeping the overview open. At the end of the layout, a direction along the
 workspace axis selects the next or previous workspace, retaining its last focused window. Other edge clicks do
 nothing. Clicking and releasing on different buttons cancels the action; the control does not receive card drags.
@@ -62,16 +67,23 @@ nothing. Clicking and releasing on different buttons cancels the action; the con
 `bottom_right` or `custom`. Custom `x` and `y` specify the upper-left corner of the control in logical pixels relative
 to the output's usable area, clamped within it. `button_size`, `gap` and `margin` are logical pixels.
 The controls use existing title-bar background and primary text colors, with no new palette required.
-Choose `layout = "dpad"` (default) for the original directional arrangement, or `layout = "grid"` for a compact
-two-by-two grid. The buttons retain the same directional actions in either layout:
+Choose `layout = "grid"` (default) for a compact two-by-two grid or `layout = "dpad"` for the original
+directional arrangement. Set `grid_order` to four distinct directions in row-major order: top-left, top-right,
+bottom-left, bottom-right. All four of `"up"`, `"right"`, `"down"` and `"left"` must appear exactly once.
+Invalid orders are ignored with a configuration warning. The order has no effect on the D-pad layout.
+The buttons retain their directional actions in every arrangement:
 
 ```text
 dpad          grid
     ↑         ↑ →
-  ← ↓ →       ← ↓
+  ← ↓ →       ↓ ←
 ```
 
 All anchors, custom coordinates, button sizes, spacing and margins work with both layouts.
+`opacity` sets the overall opacity of the buttons (0 to 1; zero also disables their input).
+Set `blur = true` to blur the content directly behind the rounded buttons independently of desktop/window
+blur; `blur_strength` (0 to 1) controls the strength. The blur uses the radius, passes and other tuning from
+`[appearance.blur]`. Lower the opacity if you want to see the blurred backdrop through the buttons.
 
 Fullscreen cards can round while entering the workspace overview, returning to square
 on exit. They obey `appearance.corner_clip`. The `content` mode clips only the mirror, while `border`
