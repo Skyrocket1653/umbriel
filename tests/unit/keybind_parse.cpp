@@ -1598,3 +1598,29 @@ UMBRIEL_TEST(focusActionsAcceptExplicitCursorWarp) {
   CHECK(!parseAction("window-focus-left --warp last --warp center", bind));
   CHECK(!parseAction("window-close --warp last", bind));
 }
+
+UMBRIEL_TEST(configuredFocusBindingsRetainLastCursorWarp) {
+  using umbriel::CursorWarp;
+  using A = KeybindAction;
+  const std::pair<std::string_view, A> actions[] = {
+      {"output-focus-down --warp last", A::OutputFocusDown},
+      {"output-focus-right --warp last", A::OutputFocusRight},
+      {"output-focus-left --warp last", A::OutputFocusLeft},
+      {"output-focus-up --warp last", A::OutputFocusUp},
+      {"window-focus-down --warp last", A::WindowFocusDown},
+      {"window-focus-right --warp last", A::WindowFocusRight},
+      {"window-focus-left --warp last", A::WindowFocusLeft},
+      {"window-focus-up --warp last", A::WindowFocusUp},
+      {"window-focus-switch-floating --warp last", A::WindowFocusSwitchFloating},
+      {"window-focus-next --warp last", A::WindowFocusNext},
+      {"window-focus-previous --warp last", A::WindowFocusPrevious},
+      {"workspace-previous --warp last", A::WorkspacePrevious},
+      {"workspace-next --warp last", A::WorkspaceNext},
+  };
+  for (const auto& [action, expected] : actions) {
+    Keybind bind;
+    CHECK(parseAction(std::string(action), bind));
+    CHECK_EQ(bind.action, expected);
+    CHECK_EQ(bind.cursorWarp, CursorWarp::Last);
+  }
+}
