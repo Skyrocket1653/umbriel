@@ -7,6 +7,7 @@
 namespace umbriel {
   enum class NavigationAnchor { TopLeft, Top, TopRight, Left, Center, Right, BottomLeft, Bottom, BottomRight, Custom };
   enum class NavigationDirection { Up, Left, Down, Right };
+  enum class NavigationLayout { Dpad, Grid };
 
   // Reserve at most a quarter of the existing gap on each side so half the original inter-row gap remains.
   inline double overviewBandPadding(double gap, double zoom, double settledZoom, int layoutGap, int borderWidth) {
@@ -24,9 +25,11 @@ namespace umbriel {
   // Four separate buttons, not a blocking rectangular panel. Coordinates are logical pixels relative to the usable
   // output; absolute custom placement is clamped so the whole control remains reachable after an output resize.
   inline std::optional<std::array<NavigationBox, 4>> navigationControlBoxes(
-      NavigationBox area, NavigationAnchor anchor, int size, int gap, int margin, int customX, int customY
+      NavigationBox area, NavigationAnchor anchor, int size, int gap, int margin, int customX, int customY,
+      NavigationLayout layout = NavigationLayout::Dpad
   ) {
-    const int width = 3 * size + 2 * gap;
+    const int columns = layout == NavigationLayout::Grid ? 2 : 3;
+    const int width = columns * size + (columns - 1) * gap;
     const int height = 2 * size + gap;
     if (width > area.width || height > area.height) {
       return std::nullopt;
@@ -68,6 +71,14 @@ namespace umbriel {
     x = area.x + std::clamp(x, 0, maxX);
     y = area.y + std::clamp(y, 0, maxY);
     const int step = size + gap;
+    // Keep the array indexed by NavigationDirection in both layouts so icon
+    // orientation, hover state and the action executed on release stay in sync.
+    if (layout == NavigationLayout::Grid) {
+      return std::array<NavigationBox, 4>{
+          NavigationBox{x, y, size, size}, NavigationBox{x, y + step, size, size},
+          NavigationBox{x + step, y + step, size, size}, NavigationBox{x + step, y, size, size},
+      };
+    }
     return std::array<NavigationBox, 4>{
         NavigationBox{x + step, y, size, size}, NavigationBox{x, y + step, size, size},
         NavigationBox{x + step, y + step, size, size}, NavigationBox{x + 2 * step, y + step, size, size},
