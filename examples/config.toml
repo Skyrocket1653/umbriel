@@ -595,6 +595,7 @@ blur_optimized = false
 # [overview.navigation_controls]
 # enabled = true
 # anchor = "bottom_right"
+# layout = "dpad" # "dpad" or "grid" (2x2)
 # button_size = 32
 # gap = 4
 # margin = 16
