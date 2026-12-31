@@ -631,6 +631,10 @@ UMBRIEL_TEST(outputStateAndWorkspaceInventoryAreIndependent) {
   CHECK(inventoryKindEffects.workspaceInventory);
   CHECK(inventoryKindEffects.workspaceLayout);
 
+  Config manualChanged = before;
+  manualChanged.workspaces.dynamic = false;
+  CHECK(ConfigEffects::between(before, manualChanged).workspaceInventory);
+
   Config minimumChanged = before;
   minimumChanged.outputs[0].minWorkspaces = 3;
   const ConfigEffects minimumEffects = ConfigEffects::between(before, minimumChanged);

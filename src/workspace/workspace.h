@@ -604,7 +604,7 @@ namespace umbriel {
     void select(Workspace* workspace);
     void deactivate(Workspace* workspace);
     // Dynamic groups reuse their highest empty anonymous workspace before appending. Static groups reject protocol
-    // create requests because their configured inventory is exact.
+    // create requests because their configured inventory is exact. Manual growable groups append a new workspace.
     Workspace* createWorkspace(const char* name);
     // Move the workspace object to `destination` at its canonical sorted position, retaining identity, layout, and
     // views. When `clearDisplaced` is true (explicit user move), clears any hotplug return record.

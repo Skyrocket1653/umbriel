@@ -1373,6 +1373,8 @@ namespace umbriel {
       // Re-selecting the active workspace jumps back to the previous one.
       bool backAndForth = false;
       bool emptyAbove = false;
+      // Growable inventories can be managed manually instead of maintaining empty sentinels.
+      bool dynamic = true;
       CrossOutputSwitch crossOutputSwitch = CrossOutputSwitch::Focus;
       bool operator==(const Workspaces&) const = default;
     } workspaces;
