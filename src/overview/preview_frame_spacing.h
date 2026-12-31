@@ -27,4 +27,21 @@ namespace umbriel {
     return std::min({1.0, axis(originalWidth, fittedWidth), axis(originalHeight, fittedHeight)});
   }
 
+  // For a full-height/width strip lane, fit the *projected outer edges*, not an
+  // independently rounded content box. The perpendicular axis may use workspace
+  // band padding; the primary axis must never consume the neighbouring gap.
+  // An optional extension is the title bar above the content on the Y axis.
+  inline double previewFrameAxisLocalScale(
+      double projectedContent, int localContent, double targetOuter, int drawn, int extension = 0
+  ) {
+    return std::max(1.0, targetOuter * localContent / projectedContent - 2.0 * drawn)
+        / (localContent + extension);
+  }
+
+  inline double previewFrameAxisPresentationScale(
+      double projectedContent, int fittedContent, double targetOuter, int drawn, int extension = 0
+  ) {
+    return targetOuter * fittedContent / (projectedContent * (fittedContent + 2.0 * drawn + extension));
+  }
+
 } // namespace umbriel
