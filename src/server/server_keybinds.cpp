@@ -93,7 +93,8 @@ namespace umbriel {
           && cooldown.keysym == bind.keysym
           && cooldown.wheel == bind.wheel
           && cooldown.mouseButton == bind.mouseButton
-          && cooldown.mouseChord == bind.mouseChord;
+          && cooldown.mouseChord == bind.mouseChord
+          && cooldown.mouseChordStages == bind.mouseChordStages;
     });
     if (it != m_bindCooldowns.end()) {
       const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - it->lastTriggered).count();
@@ -113,6 +114,7 @@ namespace umbriel {
         .wheel = bind.wheel,
         .mouseButton = bind.mouseButton,
         .mouseChord = bind.mouseChord,
+        .mouseChordStages = bind.mouseChordStages,
         .lastTriggered = now,
     });
     return true;
@@ -428,10 +430,14 @@ namespace umbriel {
           || (m_sessionLocked && !bind.allowWhenLocked)
           || (keyboardShortcutsInhibited() && !bind.allowWhenInhibited)
           || effective != (bind.modifiers | (bind.useMod ? modKey() : 0))
-          || !state.matches(bind.mouseChord, latest)) {
+          || !state.matches(bind.mouseChord, latest, bind.mouseChordStages)) {
         continue;
       }
-      if (best == nullptr || std::popcount(bind.mouseChord) > std::popcount(best->mouseChord)) {
+      // Prefer a more specific ordered binding over an unordered binding with
+      // the same button count when both complete on this press.
+      if (best == nullptr || std::popcount(bind.mouseChord) > std::popcount(best->mouseChord)
+          || (std::popcount(bind.mouseChord) == std::popcount(best->mouseChord)
+              && mouseChordStageCount(bind.mouseChordStages) > mouseChordStageCount(best->mouseChordStages))) {
         best = &bind;
       }
     }

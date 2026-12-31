@@ -109,20 +109,32 @@ namespace {
       const char* name = wheelName(bind.wheel);
       result += name != nullptr ? name : "Wheel?";
     } else if (bind.mouseChord != 0) {
-      bool first = true;
-      for (const uint32_t button : umbriel::kMouseChordButtons) {
-        const auto bit = umbriel::mouseChordBit(button);
-        if ((bind.mouseChord & bit) == 0) {
-          continue;
+      const auto appendStage = [&](umbriel::MouseChordMask stage) {
+        bool first = true;
+        for (const uint32_t button : umbriel::kMouseChordButtons) {
+          const auto bit = umbriel::mouseChordBit(button);
+          if ((stage & bit) == 0) {
+            continue;
+          }
+          if (!first) {
+            result += '+';
+          }
+          first = false;
+          const bool buffered = (bind.bufferedMouseButtons & bit) != 0 && bind.chordBufferMs > 0;
+          result += buffered ? '{' : '[';
+          result += umbriel::mouseButtonName(button);
+          result += buffered ? '}' : ']';
         }
-        if (!first) {
-          result += '+';
+      };
+      if (bind.mouseChordStages[0] == 0) {
+        appendStage(bind.mouseChord);
+      } else {
+        for (size_t i = 0; i < bind.mouseChordStages.size() && bind.mouseChordStages[i] != 0; ++i) {
+          if (i != 0) {
+            result += '>';
+          }
+          appendStage(bind.mouseChordStages[i]);
         }
-        first = false;
-        const bool buffered = (bind.bufferedMouseButtons & bit) != 0 && bind.chordBufferMs > 0;
-        result += buffered ? '{' : '[';
-        result += umbriel::mouseButtonName(button);
-        result += buffered ? '}' : ']';
       }
     } else if (bind.mouseButton != 0) {
       const char* name = umbriel::mouseButtonName(bind.mouseButton);
