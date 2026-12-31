@@ -227,4 +227,111 @@ UMBRIEL_TEST(fullscreenBandPaddingRetainsAtLeastHalfTheGap) {
   CHECK_EQ(overviewBandPadding(0.0, 0.4, 0.4, 10, 4), 0.0);
 }
 
+UMBRIEL_TEST(managementGridDefaultGroupsAndGaps) {
+  using namespace umbriel;
+  const auto boxes = overviewControlBoxes(
+      {0, 0, 2560, 1440}, NavigationAnchor::BottomRight, 64, 10, 16, 0, 0,
+      true, false, kDefaultNavigationGridOrder, kDefaultNavigationGridOrder, kDefaultControlGroupOrder, 22, 34
+  );
+  CHECK(boxes.has_value());
+  if (!boxes) {
+    return;
+  }
+  const auto& b = *boxes;
+  CHECK_EQ(b[0].y, 1286);
+  CHECK_EQ(b[0].x + 74, b[3].x);
+  CHECK_EQ(b[0].y + 74, b[2].y);
+  CHECK_EQ(b[3].x + 64 + 22, b[4].x);
+  CHECK_EQ(b[7].x + 64 + 34, b[8].x);
+  CHECK_EQ(b[8].x + 64 + 22, b[10].x);
+  CHECK_EQ(b[10].x + 64 + 22, b[12].x);
+  CHECK_EQ(b[12].x + 64, 2544);
+  CHECK_EQ(b[14].width, 0);
+  CHECK_EQ(b[15].width, 0);
+  for (size_t i = 0; i < 14; ++i) {
+    for (size_t j = 0; j < b.size(); ++j) {
+      CHECK_EQ(b[j].contains(b[i].x + 32, b[i].y + 32), i == j);
+    }
+  }
+}
+
+UMBRIEL_TEST(managementGroupsAndEveryPairCanBeReordered) {
+  using namespace umbriel;
+  const auto groups = parseControlGroupOrder(
+      {"create_and_move", "reorder_workspace", "create_workspace", "navigate_workspace", "move_window", "navigate_window"}
+  );
+  CHECK(groups.has_value());
+  if (!groups) {
+    return;
+  }
+  const auto boxes = overviewControlBoxes(
+      {100, 200, 400, 220}, NavigationAnchor::Custom, 32, 4, 0, 15, 20, true, true,
+      kDefaultNavigationGridOrder, *parseNavigationGridOrder({"left", "right", "up", "down"}),
+      *groups, 8, 8, {true, true, true, true}
+  );
+  CHECK(boxes.has_value());
+  if (boxes) {
+    const auto& b = *boxes;
+    CHECK_EQ(b[15].x, 115);
+    CHECK_EQ(b[15].y, 220);
+    CHECK_EQ(b[14].y, 256);
+    CHECK_EQ(b[11].x, 155);
+    CHECK_EQ(b[13].x, 195);
+    CHECK_EQ(b[9].x, 235);
+    CHECK_EQ(b[5].x, 275);
+    CHECK_EQ(b[5].y, 220);
+    CHECK_EQ(b[4].y, 256);
+    CHECK_EQ(b[0].x, 351);
+    CHECK_EQ(b[0].y, 220);
+  }
+  CHECK(!parseControlGroupOrder({"navigate_window", "navigate_window", "move_window", "navigate_workspace", "create_workspace", "create_and_move"}));
+  CHECK(!parseControlGroupOrder({"navigate_window", "move_window", "navigate_workspace", "reorder_workspace", "create_workspace", "unknown"}));
+}
+
+UMBRIEL_TEST(managementGridDisabledAndSmallOutput) {
+  using namespace umbriel;
+  const auto boxes = overviewControlBoxes(
+      {0, 0, 100, 100}, NavigationAnchor::BottomRight, 32, 4, 4, 0, 0, false, true,
+      kDefaultNavigationGridOrder, kDefaultNavigationGridOrder, kDefaultControlGroupOrder
+  );
+  CHECK(boxes.has_value());
+  if (boxes) {
+    CHECK_EQ((*boxes)[3].x + 32, 96);
+    for (size_t i = 4; i < boxes->size(); ++i) {
+      CHECK_EQ((*boxes)[i].width, 0);
+    }
+  }
+  CHECK(!overviewControlBoxes(
+      {0, 0, 100, 100}, NavigationAnchor::BottomRight, 32, 4, 4, 0, 0, true, false,
+      kDefaultNavigationGridOrder, kDefaultNavigationGridOrder, kDefaultControlGroupOrder
+  ));
+}
+
+UMBRIEL_TEST(allManagementGroupPermutationsFitAndNeverOverlap) {
+  using namespace umbriel;
+  auto order = kDefaultControlGroupOrder;
+  int permutations = 0;
+  do {
+    const auto boxes = overviewControlBoxes(
+        {100, 200, 640, 200}, NavigationAnchor::BottomRight, 40, 4, 10, 0, 0,
+        true, true, kDefaultNavigationGridOrder, kDefaultNavigationGridOrder, order, 12, 24
+    );
+    CHECK(boxes.has_value());
+    if (boxes) {
+      for (size_t i = 0; i < boxes->size(); ++i) {
+        const auto& a = (*boxes)[i];
+        CHECK(a.x >= 100 && a.x + a.width <= 730);
+        CHECK(a.y >= 200 && a.y + a.height <= 390);
+        for (size_t j = i + 1; j < boxes->size(); ++j) {
+          const auto& b = (*boxes)[j];
+          CHECK(a.x + a.width <= b.x || b.x + b.width <= a.x
+                || a.y + a.height <= b.y || b.y + b.height <= a.y);
+        }
+      }
+    }
+    ++permutations;
+  } while (std::next_permutation(order.begin(), order.end()));
+  CHECK_EQ(permutations, 720);
+}
+
 int main() { return RUN_TESTS(); }
