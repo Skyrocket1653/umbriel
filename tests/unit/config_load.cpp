@@ -1511,6 +1511,7 @@ UMBRIEL_TEST(overviewNavigationControlsLoad) {
   file.write("[overview]\nzoom = 0.5\n");
   CHECK(store.reload().success);
   CHECK(!store.config().overview.navigationControls.enabled);
+  CHECK_EQ(store.config().overview.navigationControls.layout, umbriel::NavigationLayout::Dpad);
   CHECK(store.config().overview.fullscreenFocusBorder);
   file.write(R"([overview]
 fullscreen_focus_border = false
@@ -1518,6 +1519,7 @@ fullscreen_focus_border = false
 [overview.navigation_controls]
 enabled = true
 anchor = "custom"
+layout = "grid"
 button_size = 40
 gap = 5
 margin = 12
@@ -1528,12 +1530,16 @@ y = 200
   const auto& controls = store.config().overview.navigationControls;
   CHECK(controls.enabled);
   CHECK_EQ(controls.anchor, umbriel::NavigationAnchor::Custom);
+  CHECK_EQ(controls.layout, umbriel::NavigationLayout::Grid);
   CHECK_EQ(controls.buttonSize, 40);
   CHECK_EQ(controls.gap, 5);
   CHECK_EQ(controls.margin, 12);
   CHECK_EQ(controls.x, 100);
   CHECK_EQ(controls.y, 200);
   CHECK(!store.config().overview.fullscreenFocusBorder);
+  file.write("[overview.navigation_controls]\nenabled = true\nlayout = \"dpad\"\n");
+  CHECK(store.reload().success);
+  CHECK_EQ(store.config().overview.navigationControls.layout, umbriel::NavigationLayout::Dpad);
 }
 
 // Off by default so selecting from the overview keeps honoring layout.scrolling.center_focused.

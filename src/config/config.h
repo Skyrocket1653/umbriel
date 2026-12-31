@@ -1303,6 +1303,7 @@ namespace umbriel {
       struct NavigationControls {
         bool enabled = false;
         NavigationAnchor anchor = NavigationAnchor::BottomRight;
+        NavigationLayout layout = NavigationLayout::Dpad;
         int buttonSize = 32;
         int gap = 4;
         int margin = 16;
