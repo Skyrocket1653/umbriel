@@ -120,10 +120,10 @@ namespace {
             result += '+';
           }
           first = false;
-          const bool buffered = (bind.bufferedMouseButtons & bit) != 0 && bind.chordBufferMs > 0;
-          result += buffered ? '{' : '[';
+          const bool trigger = (bind.mouseChordTriggers & bit) != 0 && bind.chordWindowMs > 0;
+          result += trigger ? '{' : '[';
           result += umbriel::mouseButtonName(button);
-          result += buffered ? '}' : ']';
+          result += trigger ? '}' : ']';
         }
       };
       if (bind.mouseChordStages[0] == 0) {

@@ -43,21 +43,28 @@ namespace umbriel {
       const void* source, uint32_t timeMsec, uint32_t button, wl_pointer_button_state state
   ) {
     const auto bit = mouseChordBit(button);
+    const uint32_t now = monotonicMsec();
+    flushMouseChordBuffers(now, timeMsec);
     if (bit == 0) {
+      flushMouseChordBuffers(now, timeMsec, source);
+      scheduleMouseChordTimer(now);
       processButton(source, timeMsec, button, state);
       return;
     }
-    const uint32_t now = monotonicMsec();
-    flushMouseChordBuffers(now, timeMsec);
     const auto findDevice = [&] {
       return std::ranges::find_if(m_mouseChordDevices, [source](const auto& device) { return device.source == source; });
     };
-    auto it = findDevice();
     const bool pressed = state == WL_POINTER_BUTTON_STATE_PRESSED;
+    // A release interrupts an incomplete chord. Replay all deferred presses
+    // before delivering the release, never just the button being released.
+    if (!pressed) {
+      flushMouseChordBuffers(now, timeMsec, source);
+    }
+    auto it = findDevice();
     if (it == m_mouseChordDevices.end()) {
       if (!pressed || std::ranges::none_of(config().keybinds, [](const auto& bind) { return bind.mouseChord != 0; })) {
-        processButton(source, timeMsec, button, state);
         scheduleMouseChordTimer(now);
+        processButton(source, timeMsec, button, state);
         return;
       }
       m_mouseChordDevices.push_back({.source = source});
@@ -66,14 +73,6 @@ namespace umbriel {
     auto& device = *it;
     const auto index = static_cast<size_t>(std::countr_zero(bit));
     if (!pressed) {
-      if ((device.state.pending & bit) != 0) {
-        const auto& deferred = device.buttons[index];
-        const bool overviewActive = m_server->overview() != nullptr && m_server->overview()->active();
-        if (deferred.focusedSurface != m_server->seat()->wlr()->pointer_state.focused_surface
-            || deferred.overviewActive != overviewActive) {
-          device.state.discard(bit);
-        }
-      }
       const auto result = device.state.release(bit);
       if (device.state.idle()) {
         m_mouseChordDevices.erase(it);
@@ -85,26 +84,36 @@ namespace umbriel {
         return;
       }
       if (result == MouseChordState::Release::Replay) {
-        // A quick unbound tap must not disappear merely because it was
-        // released inside the buffering interval.
         processButton(source, timeMsec, button, WL_POINTER_BUTTON_STATE_PRESSED);
       }
       processButton(source, timeMsec, button, state);
       return;
     }
     if (!device.state.press(bit)) {
-      return; // physical button repeats are not new chord edges
+      return;
     }
     device.buttons[index].button = button;
     const uint32_t modifiers = m_server->keyboardModifiers();
-    // Never steal a client data drag or an active compositor move/resize.
+    const bool activeWindow = device.state.pending != 0;
     const bool canChord = isPassthrough() && m_server->seat()->wlr()->drag == nullptr
         && !m_server->overlays().modalVisible();
     if (canChord) {
-      if (const Keybind* bind = m_server->matchMouseChord(device.state, bit, modifiers)) {
+      auto window = activeWindow
+          ? device.window
+          : MouseChordWindow{.starter = bit, .started = now, .startedEvent = timeMsec};
+      int windowMs = 0;
+      const Keybind* bind = m_server->matchMouseChordWindow(
+          device.state, window.starter, bit, window.elapsed(now, timeMsec), modifiers, windowMs
+      );
+      // Zero-duration bindings retain their original held-button semantics,
+      // but cannot steal inputs from an active detection window.
+      if (bind == nullptr && windowMs == 0 && !activeWindow) {
+        bind = m_server->matchMouseChord(device.state, bit, modifiers);
+      }
+      if (bind != nullptr) {
         const Keybind action = *bind;
-        // Update state before dispatch: an action may reload config, open
-        // overview, or lock the session synchronously.
+        // A strict match owns every member except the current press, which
+        // has not yet been dispatched. Swallow their paired releases too.
         device.state.complete(action.mouseChord, bit);
         scheduleMouseChordTimer(now);
         noteActivity();
@@ -116,16 +125,16 @@ namespace umbriel {
         m_server->executeAction(action);
         return;
       }
-      const int delay = device.state.latched == 0 ? m_server->mouseChordBufferDelay(bit, modifiers) : 0;
-      if (delay > 0) {
+      if (windowMs > 0) {
         if (m_mouseChordTimer == nullptr) {
           m_mouseChordTimer = wl_event_loop_add_timer(
               wl_display_get_event_loop(m_server->display()), onMouseChordTimer, this
           );
         }
         if (m_mouseChordTimer != nullptr) {
+          window.setDuration(windowMs);
+          device.window = window;
           device.state.defer(bit);
-          device.buttons[index].deadline = now + static_cast<uint32_t>(delay);
           device.buttons[index].sequence = ++m_mouseChordSequence;
           device.buttons[index].focusedSurface = m_server->seat()->wlr()->pointer_state.focused_surface;
           device.buttons[index].overviewActive = m_server->overview() != nullptr && m_server->overview()->active();
@@ -137,41 +146,42 @@ namespace umbriel {
         }
       }
     }
+    // Wrong continuation, no eligible chord, or timer allocation failure:
+    // replay the transaction in press order before forwarding this input.
+    if (activeWindow) {
+      flushMouseChordBuffers(now, timeMsec, source);
+    }
     scheduleMouseChordTimer(now);
     processButton(source, timeMsec, button, state);
   }
 
-  void Cursor::flushMouseChordBuffers(uint32_t now, uint32_t timeMsec) {
-    // Replay one at a time; dispatch may synchronously change the input state.
+  void Cursor::flushMouseChordBuffers(uint32_t now, uint32_t timeMsec, const void* forceSource) {
+    // All members of a failed transaction share its first-press deadline.
+    // Replay in original press order, including across simultaneous devices.
+    // Dispatch may synchronously change focus or invalidate the device vector.
     for (;;) {
       MouseChordDevice* selected = nullptr;
       size_t selectedIndex = 0;
       for (auto& device : m_mouseChordDevices) {
+        const bool expired = device.window.expired(now);
         for (size_t i = 0; i < device.buttons.size(); ++i) {
           const auto bit = MouseChordMask{1} << i;
           const auto& deferred = device.buttons[i];
-          if ((device.state.pending & bit) == 0 || !mouseChordDeadlineReached(now, deferred.deadline)) {
+          if ((device.state.pending & bit) == 0) {
             continue;
           }
           const bool overviewActive = m_server->overview() != nullptr && m_server->overview()->active();
           if (deferred.focusedSurface != m_server->seat()->wlr()->pointer_state.focused_surface
               || deferred.overviewActive != overviewActive) {
-            // Do not turn a delayed game click into a click on a new client
-            // or an overview control after focus has changed.
             device.state.discard(bit);
             continue;
           }
-          if (selected == nullptr) {
+          if (!expired && device.source != forceSource) {
+            continue;
+          }
+          if (selected == nullptr || deferred.sequence < selected->buttons[selectedIndex].sequence) {
             selected = &device;
             selectedIndex = i;
-          } else {
-            const auto& current = selected->buttons[selectedIndex];
-            const auto age = now - deferred.deadline;
-            const auto currentAge = now - current.deadline;
-            if (age > currentAge || (age == currentAge && deferred.sequence < current.sequence)) {
-              selected = &device;
-              selectedIndex = i;
-            }
           }
         }
       }
@@ -189,15 +199,14 @@ namespace umbriel {
     if (m_mouseChordTimer == nullptr) {
       return;
     }
+    now = monotonicMsec();
     int delay = 0;
     for (const auto& device : m_mouseChordDevices) {
-      for (size_t i = 0; i < device.buttons.size(); ++i) {
-        if ((device.state.pending & (MouseChordMask{1} << i)) == 0) {
-          continue;
-        }
-        const int remaining = std::max(1, static_cast<int32_t>(device.buttons[i].deadline - now));
-        delay = delay == 0 ? remaining : std::min(delay, remaining);
+      if (device.state.pending == 0) {
+        continue;
       }
+      const int remaining = std::max(1, static_cast<int32_t>(device.window.deadline - now));
+      delay = delay == 0 ? remaining : std::min(delay, remaining);
     }
     if (wl_event_source_timer_update(m_mouseChordTimer, delay) < 0 && delay != 0) {
       // Fail open if the timer cannot be armed: do not leave input stuck.

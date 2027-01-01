@@ -1166,15 +1166,15 @@ UMBRIEL_TEST(mouseChordConfigBufferDefaultsAndOverrides) {
   for (const auto& bind : binds) {
     if (bind.mouseChord == 0) {
       CHECK_EQ(bind.mouseButton, uint32_t{BTN_LEFT});
-    } else if (bind.chordBufferMs == 5) {
-      CHECK_EQ(bind.bufferedMouseButtons, mouseChordBit(BTN_MIDDLE));
+    } else if (bind.chordWindowMs == 5) {
+      CHECK_EQ(bind.mouseChordTriggers, mouseChordBit(BTN_MIDDLE));
       CHECK(bind.allowWhenInhibited);
       CHECK(!bind.repeat);
-    } else if (bind.chordBufferMs == 9) {
-      CHECK_EQ(bind.bufferedMouseButtons, bind.mouseChord);
+    } else if (bind.chordWindowMs == 9) {
+      CHECK_EQ(bind.mouseChordTriggers, bind.mouseChord);
     } else {
-      CHECK_EQ(bind.chordBufferMs, 0);
-      CHECK_EQ(bind.bufferedMouseButtons, bind.mouseChord);
+      CHECK_EQ(bind.chordWindowMs, 0);
+      CHECK_EQ(bind.mouseChordTriggers, bind.mouseChord);
     }
   }
   file.write(R"([keybinds]
@@ -1196,7 +1196,7 @@ UMBRIEL_TEST(orderedMouseChordsRetainDistinctStageOrder) {
   file.write(R"([keybinds]
 "{MouseMiddle}>[MouseLeft]+[MouseRight]" = "overview-toggle"
 "{MouseMiddle}>[MouseRight]+[MouseLeft]" = "overview-toggle"
-"[MouseLeft]+[MouseRight]>{MouseMiddle}" = "overview-toggle"
+"{MouseMiddle}>MouseLeft>MouseRight" = "overview-toggle"
 "{MouseMiddle}+[MouseLeft]+[MouseRight]" = "overview-toggle"
 )");
   CHECK(store.reload().success);
@@ -1207,9 +1207,36 @@ UMBRIEL_TEST(orderedMouseChordsRetainDistinctStageOrder) {
   const auto middle = mouseChordBit(BTN_MIDDLE);
   const auto sides = mouseChordBit(BTN_LEFT) | mouseChordBit(BTN_RIGHT);
   for (const auto& stages : {umbriel::MouseChordStages{middle, sides},
-                             umbriel::MouseChordStages{sides, middle},
+                             umbriel::MouseChordStages{middle, mouseChordBit(BTN_LEFT), mouseChordBit(BTN_RIGHT)},
                              umbriel::MouseChordStages{}}) {
     CHECK(std::ranges::any_of(binds, [&](const auto& bind) { return bind.mouseChordStages == stages; }));
+  }
+}
+
+UMBRIEL_TEST(mouseChordWindowOptionAndCompatibilityAlias) {
+  const TempConfig file;
+  ConfigStore& store = umbriel::configStore();
+  store.setRootPath(file.path(), true);
+  file.write(R"([keybinds]
+"{MouseMiddle}>MouseRight+MouseForward" = { action = "overview-toggle", chord_window_ms = 9 }
+"{MouseBack}>MouseLeft" = { action = "overview-toggle", chord_buffer_ms = 12 }
+"[MouseLeft]>[MouseRight]" = { action = "overview-toggle", chord_window_ms = 30 }
+"{MouseRight}>MouseLeft" = { action = "overview-toggle", chord_window_ms = 5, chord_buffer_ms = 5 }
+)");
+  CHECK(store.reload().success);
+  const auto& binds = store.config().keybinds;
+  CHECK_EQ(binds.size(), size_t{3});
+  CHECK(containsDiagnostic(store, "specify only chord_window_ms or chord_buffer_ms"));
+  using umbriel::mouseChordBit;
+  for (const auto& bind : binds) {
+    if (bind.chordWindowMs == 9) {
+      CHECK_EQ(bind.mouseChordTriggers, mouseChordBit(BTN_MIDDLE));
+    } else if (bind.chordWindowMs == 12) {
+      CHECK_EQ(bind.mouseChordTriggers, mouseChordBit(BTN_SIDE));
+    } else {
+      CHECK_EQ(bind.chordWindowMs, 30);
+      CHECK_EQ(bind.mouseChordTriggers, mouseChordBit(BTN_LEFT));
+    }
   }
 }
 
