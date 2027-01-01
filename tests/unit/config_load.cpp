@@ -1604,7 +1604,9 @@ UMBRIEL_TEST(overviewNavigationControlsLoad) {
   CHECK(store.config().overview.navigationControls.enabled);
   CHECK_EQ(store.config().overview.navigationControls.layout, umbriel::NavigationLayout::Grid);
   CHECK_EQ(store.config().overview.navigationControls.gridOrder, umbriel::kDefaultNavigationGridOrder);
-  CHECK_EQ(store.config().overview.navigationControls.opacity, 1.0);
+  CHECK_EQ(store.config().overview.navigationControls.opacity, 0.80);
+  CHECK(store.config().overview.navigationControls.confirmKill);
+  CHECK_EQ(store.config().overview.navigationControls.extraOrders, umbriel::kDefaultExtraControlOrders);
   CHECK(!store.config().overview.navigationControls.blur);
   CHECK_EQ(store.config().overview.navigationControls.blurStrength, 1.0);
   CHECK(store.config().overview.fullscreenFocusBorder);
@@ -1622,7 +1624,10 @@ anchor = "custom"
 layout = "grid"
 grid_order = ["left", "right", "up", "down"]
 window_grid_order = ["right", "left", "up", "down"]
-group_order = ["create_workspace", "reorder_workspace", "navigate_window", "move_window", "navigate_workspace", "create_and_move"]
+group_order = ["create_workspace", "reorder_workspace", "navigate_window", "move_window", "navigate_workspace", "create_and_move", "window_size", "window_close"]
+window_size_order = ["fullscreen", "cycle_width"]
+window_close_order = ["close"]
+confirm_kill = false
 group_gap = 18
 section_gap = 30
 workspace_navigation_order = ["down", "up"]
@@ -1649,6 +1654,10 @@ y = 200
   CHECK_EQ(controls.gridOrder, *customOrder);
   CHECK_EQ(controls.windowGridOrder, *umbriel::parseNavigationGridOrder({"right", "left", "up", "down"}));
   CHECK_EQ(controls.groupOrder[0], umbriel::ControlGroup::CreateWorkspace);
+  CHECK_EQ(controls.groupOrder.size(), size_t{8});
+  CHECK_EQ(controls.extraOrders[0], (std::vector<size_t>{umbriel::Fullscreen, umbriel::CycleWidth}));
+  CHECK_EQ(controls.extraOrders[2], (std::vector<size_t>{umbriel::CloseWindow}));
+  CHECK(!controls.confirmKill);
   CHECK_EQ(controls.groupGap, 18);
   CHECK_EQ(controls.sectionGap, 30);
   CHECK(controls.reversePairs[0]);

@@ -227,11 +227,19 @@ UMBRIEL_TEST(fullscreenBandPaddingRetainsAtLeastHalfTheGap) {
   CHECK_EQ(overviewBandPadding(0.0, 0.4, 0.4, 10, 4), 0.0);
 }
 
+namespace {
+  const umbriel::ControlGroupOrder legacyGroups{
+      umbriel::ControlGroup::Navigation, umbriel::ControlGroup::MoveWindow,
+      umbriel::ControlGroup::NavigateWorkspace, umbriel::ControlGroup::ReorderWorkspace,
+      umbriel::ControlGroup::CreateWorkspace, umbriel::ControlGroup::CreateAndMove,
+  };
+}
+
 UMBRIEL_TEST(managementGridDefaultGroupsAndGaps) {
   using namespace umbriel;
   const auto boxes = overviewControlBoxes(
       {0, 0, 2560, 1440}, NavigationAnchor::BottomRight, 64, 10, 16, 0, 0,
-      true, false, kDefaultNavigationGridOrder, kDefaultNavigationGridOrder, kDefaultControlGroupOrder, 22, 34
+      true, false, kDefaultNavigationGridOrder, kDefaultNavigationGridOrder, legacyGroups, 22, 34
   );
   CHECK(boxes.has_value());
   if (!boxes) {
@@ -309,7 +317,7 @@ UMBRIEL_TEST(managementGridDisabledAndSmallOutput) {
 
 UMBRIEL_TEST(allManagementGroupPermutationsFitAndNeverOverlap) {
   using namespace umbriel;
-  auto order = kDefaultControlGroupOrder;
+  auto order = legacyGroups;
   int permutations = 0;
   do {
     const auto boxes = overviewControlBoxes(
@@ -318,11 +326,11 @@ UMBRIEL_TEST(allManagementGroupPermutationsFitAndNeverOverlap) {
     );
     CHECK(boxes.has_value());
     if (boxes) {
-      for (size_t i = 0; i < boxes->size(); ++i) {
+      for (size_t i = 0; i < 16; ++i) {
         const auto& a = (*boxes)[i];
         CHECK(a.x >= 100 && a.x + a.width <= 730);
         CHECK(a.y >= 200 && a.y + a.height <= 390);
-        for (size_t j = i + 1; j < boxes->size(); ++j) {
+        for (size_t j = i + 1; j < 16; ++j) {
           const auto& b = (*boxes)[j];
           CHECK(a.x + a.width <= b.x || b.x + b.width <= a.x
                 || a.y + a.height <= b.y || b.y + b.height <= a.y);
@@ -332,6 +340,71 @@ UMBRIEL_TEST(allManagementGroupPermutationsFitAndNeverOverlap) {
     ++permutations;
   } while (std::next_permutation(order.begin(), order.end()));
   CHECK_EQ(permutations, 720);
+}
+
+UMBRIEL_TEST(expandedGridIsOrderedFitsUserOutputAndPreservesActionIds) {
+  using namespace umbriel;
+  const auto boxes = overviewControlBoxes(
+      {0, 0, 2560, 1440}, NavigationAnchor::BottomRight, 64, 10, 16, 0, 0, true, true,
+      kDefaultNavigationGridOrder, kDefaultNavigationGridOrder, kDefaultControlGroupOrder, 12, 20
+  );
+  CHECK(boxes.has_value());
+  if (!boxes) return;
+  const auto& b = *boxes;
+  CHECK_EQ(b[CycleWidth].x, b[CycleHeight].x);
+  CHECK_EQ(b[Maximize].x, b[MaximizeEdges].x);
+  CHECK_EQ(b[CycleWidth].y + 74, b[CycleHeight].y);
+  CHECK(b[Fullscreen].x > b[Maximize].x);
+  CHECK(b[ToggleFloating].x > b[Fullscreen].x);
+  CHECK(b[CloseWindow].x > b[ToggleTabbed].x);
+  CHECK(b[8].x > b[CloseWindow].x);
+  CHECK(b[ToggleWorkspaceLayout].x > b[14].x);
+  CHECK_EQ(b[DeleteWorkspace].x + 64, 2544);
+  CHECK_EQ(kManagementActionNames[KillWindow - 4], std::string_view{"window-kill"});
+  CHECK_EQ(kManagementActionNames[ToggleWorkspaceLayout - 4], std::string_view{"workspace-set-layout toggle"});
+  for (size_t i = 0; i < b.size(); ++i) {
+    CHECK_EQ(b[i].width, 64);
+    CHECK(b[i].x >= 0 && b[i].x + b[i].width <= 2560);
+    CHECK(b[i].y >= 0 && b[i].y + b[i].height <= 1440);
+    for (size_t j = 0; j < b.size(); ++j) {
+      CHECK_EQ(b[j].contains(b[i].x + 32, b[i].y + 32), i == j);
+    }
+  }
+}
+
+UMBRIEL_TEST(extraGroupsSupportReorderingAndHidingEveryAction) {
+  using namespace umbriel;
+  auto extra = kDefaultExtraControlOrders;
+  const auto custom = parseExtraControlOrder(0, {"fullscreen", "cycle_height", "maximize"});
+  CHECK(custom.has_value());
+  if (!custom) return;
+  extra[0] = *custom;
+  extra[1].clear();
+  extra[2] = {CloseWindow};
+  const auto groups = parseControlGroupOrder({"window_close", "window_size"});
+  CHECK(groups.has_value());
+  if (!groups) return;
+  const auto boxes = overviewControlBoxes(
+      {0, 0, 400, 200}, NavigationAnchor::TopLeft, 32, 4, 0, 0, 0, true, false,
+      kDefaultNavigationGridOrder, kDefaultNavigationGridOrder, *groups, 12, 20, {}, extra
+  );
+  CHECK(boxes.has_value());
+  if (!boxes) return;
+  const auto& b = *boxes;
+  CHECK_EQ(b[CloseWindow].x, 0);
+  CHECK_EQ(b[Fullscreen].x, 44);
+  CHECK_EQ(b[CycleHeight].x, 80);
+  CHECK_EQ(b[Maximize].x, 44);
+  CHECK_EQ(b[Maximize].y, 36);
+  CHECK_EQ(b[KillWindow].width, 0);
+  CHECK_EQ(b[CycleWidth].width, 0);
+  CHECK_EQ(b[ToggleFloating].width, 0);
+  CHECK_EQ(b[0].width, 0);
+  CHECK(!parseExtraControlOrder(0, {"fullscreen", "fullscreen"}));
+  CHECK(!parseExtraControlOrder(0, {"force_kill"}));
+  CHECK(!parseExtraControlOrder(0, {"unknown"}));
+  CHECK(parseExtraControlOrder(2, {}).has_value());
+  CHECK(!parseControlGroupOrder({"window_size", "window_size"}));
 }
 
 int main() { return RUN_TESTS(); }

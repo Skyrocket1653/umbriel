@@ -1471,23 +1471,115 @@ namespace umbriel {
     cairo_restore(cr);
   }
 
+  // Geometric window actions use the same normalized coordinate system as
+  // navigation glyphs. No dependency on an icon font or desktop icon theme.
+  static void drawWindowActionGlyph(cairo_t* cr, size_t control) {
+    cairo_set_line_width(cr, 0.055);
+    const auto line = [&](double x1, double y1, double x2, double y2) {
+      cairo_move_to(cr, x1, y1);
+      cairo_line_to(cr, x2, y2);
+    };
+    const auto window = [&] {
+      cairo_rectangle(cr, -0.31, -0.26, 0.62, 0.52);
+      line(-0.31, -0.12, 0.31, -0.12);
+    };
+    switch (control) {
+      case CycleWidth:
+      case CycleHeight:
+        if (control == CycleHeight) cairo_rotate(cr, 1.57079632679);
+        line(-0.32, -0.26, -0.32, 0.26);
+        line(0.32, -0.26, 0.32, 0.26);
+        line(-0.24, 0, 0.24, 0);
+        line(-0.24, 0, -0.11, -0.12); line(-0.24, 0, -0.11, 0.12);
+        line(0.24, 0, 0.11, -0.12); line(0.24, 0, 0.11, 0.12);
+        break;
+      case Maximize:
+        window();
+        break;
+      case MaximizeEdges:
+      case Fullscreen:
+        for (const double x : {-1.0, 1.0}) {
+          for (const double y : {-1.0, 1.0}) {
+            line(x * 0.32, y * 0.12, x * 0.32, y * 0.32);
+            line(x * 0.32, y * 0.32, x * 0.12, y * 0.32);
+          }
+        }
+        if (control == MaximizeEdges) {
+          cairo_rectangle(cr, -0.17, -0.14, 0.34, 0.28);
+          line(-0.17, -0.05, 0.17, -0.05);
+        }
+        break;
+      case ToggleFloating:
+      case FocusFloating:
+        cairo_rectangle(cr, -0.32, -0.28, 0.45, 0.38);
+        cairo_stroke(cr);
+        cairo_save(cr);
+        cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
+        cairo_rectangle(cr, -0.13, -0.12, 0.48, 0.43);
+        cairo_fill(cr);
+        cairo_restore(cr);
+        cairo_rectangle(cr, -0.10, -0.09, 0.42, 0.37);
+        line(-0.10, 0.02, 0.32, 0.02);
+        if (control == FocusFloating) {
+          line(0.02, 0.14, 0.20, 0.14);
+          line(0.20, 0.14, 0.13, 0.07);
+          line(0.20, 0.14, 0.13, 0.21);
+        }
+        break;
+      case ToggleTabbed:
+        window();
+        line(-0.10, -0.26, -0.10, -0.12);
+        line(0.10, -0.26, 0.10, -0.12);
+        break;
+      case CloseWindow:
+        line(-0.21, -0.21, 0.21, 0.21);
+        line(-0.21, 0.21, 0.21, -0.21);
+        break;
+      case KillWindow:
+        // Lightning bolt distinguishes a forced termination from normal close.
+        cairo_move_to(cr, 0.04, -0.34);
+        cairo_line_to(cr, -0.24, 0.04);
+        cairo_line_to(cr, -0.02, 0.04);
+        cairo_line_to(cr, -0.08, 0.34);
+        cairo_line_to(cr, 0.25, -0.08);
+        cairo_line_to(cr, 0.03, -0.08);
+        cairo_close_path(cr);
+        break;
+      case ToggleWorkspaceLayout:
+        cairo_rectangle(cr, -0.32, -0.28, 0.64, 0.56);
+        line(-0.08, -0.28, -0.08, 0.28);
+        line(-0.08, 0, 0.32, 0);
+        break;
+      case DeleteWorkspace:
+        cairo_rectangle(cr, -0.32, -0.27, 0.64, 0.54);
+        line(-0.15, 0, 0.15, 0);
+        break;
+      default:
+        break;
+    }
+    cairo_stroke(cr);
+  }
+
   void Overview::layoutNavigationControls(OutputState& state, const PreviewMetrics& metrics) {
     const auto& settings = config().overview.navigationControls;
     const auto& area = metrics.usableBox;
-    const auto makeBoxes = [&](bool management, bool combined) {
+    const auto makeBoxes = [&](bool management, bool combined, const ExtraControlOrders& extraOrders) {
       return overviewControlBoxes(
           {area.x, area.y, area.width, area.height}, settings.anchor, settings.buttonSize, settings.gap,
           settings.margin, settings.x, settings.y, management, combined, settings.gridOrder,
-          settings.windowGridOrder, settings.groupOrder, settings.groupGap, settings.sectionGap, settings.reversePairs
+          settings.windowGridOrder, settings.groupOrder, settings.groupGap, settings.sectionGap, settings.reversePairs, extraOrders
       );
     };
     // Small outputs retain basic navigation even if the full grid cannot fit.
-    auto boxes = makeBoxes(settings.managementEnabled, settings.createAndMove);
+    auto boxes = makeBoxes(settings.managementEnabled, settings.createAndMove, settings.extraOrders);
     if (!boxes && settings.managementEnabled && settings.createAndMove) {
-      boxes = makeBoxes(true, false);
+      boxes = makeBoxes(true, false, settings.extraOrders);
     }
     if (!boxes && settings.managementEnabled) {
-      boxes = makeBoxes(false, false);
+      boxes = makeBoxes(true, false, ExtraControlOrders{});
+    }
+    if (!boxes && settings.managementEnabled) {
+      boxes = makeBoxes(false, false, ExtraControlOrders{});
     }
     const bool visible = settings.enabled && settings.opacity > 0.0 && interactive() && !m_spread && m_progress > 0.5
         && !cardDragging() && !pointerScrollPressed() && boxes.has_value();
@@ -1528,7 +1620,13 @@ namespace umbriel {
       const NavigationControlHit hit{state.output, i};
       const bool hovered = m_navigationControlHover == hit;
       const bool pressed = hovered && m_navigationControlPress == hit;
-      auto base = mixColor(colors.titleBar.background, colors.textPrimary, pressed ? 0.32F : hovered ? 0.22F : 0.10F);
+      const auto* group = state.output->workspaceGroup();
+      const auto* workspace = group != nullptr ? group->active() : nullptr;
+      const bool killArmed = i == KillWindow && m_killConfirmView != nullptr && workspace != nullptr
+          && workspace->focusedView() == m_killConfirmView && monotonicMsec() - m_killConfirmTime < 1500;
+      const auto& glyphColor = killArmed ? colors.warning
+          : i == CloseWindow || i == KillWindow ? colors.error : colors.textPrimary;
+      auto base = mixColor(colors.titleBar.background, glyphColor, pressed ? 0.32F : hovered ? 0.22F : 0.10F);
       base[3] = 0.95F;
       const auto fill = tint(base, alpha);
       if (button.background == nullptr) {
@@ -1562,7 +1660,7 @@ namespace umbriel {
           wlr_scene_blur_set_strength(button.blur, static_cast<float>(settings.blurStrength));
         }
       }
-      if (button.icon == nullptr || button.pixels != pixels || button.color != colors.textPrimary) {
+      if (button.icon == nullptr || button.pixels != pixels || button.color != glyphColor) {
         // Device-resolution, geometric chevrons: no font, external icon or per-frame rasterization.
         cairo_surface_t* surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, pixels, pixels);
         cairo_t* cr = cairo_create(surface);
@@ -1572,7 +1670,7 @@ namespace umbriel {
         if (i < 4) {
           cairo_rotate(cr, rotation[i]);
         }
-        const auto& color = colors.textPrimary;
+        const auto& color = glyphColor;
         cairo_set_source_rgba(cr, color[0], color[1], color[2], color[3]);
         cairo_set_line_width(cr, 0.065);
         cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
@@ -1582,8 +1680,10 @@ namespace umbriel {
           cairo_line_to(cr, 0.0, -0.09);
           cairo_line_to(cr, 0.16, 0.09);
           cairo_stroke(cr);
-        } else {
+        } else if (i < 16) {
           drawManagementGlyph(cr, i);
+        } else {
+          drawWindowActionGlyph(cr, i);
         }
         cairo_destroy(cr);
         if (wlr_buffer* buffer = createCairoBuffer(surface)) {
@@ -3334,6 +3434,7 @@ namespace umbriel {
     m_spreadBackgroundPressed = false;
     m_navigationControlPress.reset();
     m_navigationControlHover.reset();
+    m_killConfirmView = nullptr;
     m_closePressView = nullptr;
     if (std::exchange(m_closeHoverView, nullptr) != nullptr || m_navigationControlCursor) {
       m_server->cursor()->overrideCursor(nullptr);
@@ -3541,6 +3642,9 @@ namespace umbriel {
   }
 
   void Overview::onViewUnmapped(View* view, bool animateClose) {
+    if (m_killConfirmView == view) {
+      m_killConfirmView = nullptr;
+    }
     if (!m_active || view == nullptr) {
       return;
     }
@@ -3838,6 +3942,7 @@ namespace umbriel {
     }
     if (m_navigationControlHover && m_navigationControlHover->output == output) {
       m_navigationControlHover.reset();
+      m_killConfirmView = nullptr;
       if (std::exchange(m_navigationControlCursor, false)) {
         m_server->cursor()->overrideCursor(nullptr);
       }
@@ -4113,6 +4218,10 @@ namespace umbriel {
     }
     if (pressed) {
       cancelNavigation();
+      const auto hit = navigationControlAt(lx, ly);
+      if (button != BTN_LEFT || !hit || hit->control != KillWindow) {
+        m_killConfirmView = nullptr;
+      }
     }
     if (!interactive()) {
       return true; // Swallow everything while zooming back in.
@@ -4136,7 +4245,31 @@ namespace umbriel {
             if (parseAction(kManagementActionNames[hit->control - 4], bind)) {
               m_server->refocusExplicit(hit->output);
               bind.cursorWarp = CursorWarp::None;
-              m_server->executeAction(bind);
+              if (hit->control == CloseWindow || hit->control == KillWindow) {
+                auto* group = hit->output->workspaceGroup();
+                auto* workspace = group != nullptr ? group->active() : nullptr;
+                View* target = workspace != nullptr ? workspace->focusedView() : nullptr;
+                if (target != nullptr && target->mapped()) {
+                  const uint32_t now = monotonicMsec();
+                  const bool needsConfirm = hit->control == KillWindow && config().overview.navigationControls.confirmKill;
+                  if (needsConfirm && (m_killConfirmView != target || now - m_killConfirmTime >= 1500)) {
+                    m_killConfirmView = target;
+                    m_killConfirmTime = now;
+                  } else {
+                    m_killConfirmView = nullptr;
+                    if (const char* id = target->extForeignIdentifier(); id != nullptr && *id != '\0') {
+                      bind.payload = WindowIdArg{std::string(id)};
+                      m_server->executeAction(bind);
+                    } else if (hit->control == CloseWindow) {
+                      target->requestClose();
+                    } else {
+                      (void)target->killClient();
+                    }
+                  }
+                }
+              } else {
+                m_server->executeAction(bind);
+              }
             }
           }
         }
@@ -4247,7 +4380,9 @@ namespace umbriel {
       return;
     }
     const auto hover = navigationControlAt(lx, ly);
-    if (hover != m_navigationControlHover) {
+    if (hover != m_navigationControlHover
+        || (m_killConfirmView != nullptr && monotonicMsec() - m_killConfirmTime >= 1500)) {
+      m_killConfirmView = nullptr;
       m_navigationControlHover = hover;
       applyProgress();
     }
@@ -4861,6 +4996,7 @@ namespace umbriel {
   }
 
   bool Overview::handleKeybindAction(KeybindAction action) {
+    m_killConfirmView = nullptr;
     if (m_spread && interactive()) {
       switch (action) {
       case KeybindAction::WindowFocusLeft:

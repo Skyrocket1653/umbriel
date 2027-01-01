@@ -30,14 +30,19 @@ grid_order = ["up", "right", "down", "left"]
 window_grid_order = ["up", "right", "down", "left"]
 management_enabled = true
 create_and_move = false
-group_order = ["navigate_window", "move_window", "navigate_workspace", "reorder_workspace", "create_workspace", "create_and_move"]
+group_order = ["navigate_window", "move_window", "window_size", "window_layout", "window_close", "navigate_workspace", "reorder_workspace", "create_workspace", "create_and_move", "workspace_manage"]
+window_size_order = ["cycle_width", "maximize", "fullscreen", "cycle_height", "maximize_to_edges"]
+window_layout_order = ["toggle_floating", "toggle_tabbed", "focus_floating"]
+window_close_order = ["close", "force_kill"]
+workspace_manage_order = ["toggle_layout", "delete_workspace"]
+confirm_kill = true
 workspace_navigation_order = ["up", "down"]
 reorder_order = ["up", "down"]
 create_order = ["up", "down"]
 create_and_move_order = ["up", "down"]
 group_gap = 12
 section_gap = 20
-opacity = 1.0
+opacity = 0.80
 blur = false
 blur_strength = 1.0
 button_size = 32
@@ -79,17 +84,32 @@ The controls form a two-row grid of groups, in this default order:
 | --- | --- | --- |
 | `navigate_window` | Up, right / down, left | Focus neighboring windows or workspaces. |
 | `move_window` | Up, right / down, left | Move the focused window vertically (or to an adjacent workspace); horizontally consume into or expel from a column. |
+| `window_size` | Cycle primary extent, maximize, fullscreen / cycle secondary extent, maximize to edges | Resize or toggle the focused window. |
+| `window_layout` | Toggle floating, toggle tabbed / focus opposite floating state | Change window or column layout and focus. |
+| `window_close` | Close / force kill | Request a normal close or forcefully terminate the client. |
 | `navigate_workspace` | Up / down | Select the previous or next workspace directly. |
 | `reorder_workspace` | Up / down | Move the active workspace up or down. |
 | `create_workspace` | Up / down | Insert and focus an empty workspace above or below the active one. |
 | `create_and_move` | Up / down | Insert a new workspace and move the focused window into it, atomically. Optional; enable with `create_and_move = true`. |
+| `workspace_manage` | Toggle layout / delete workspace | Cycle workspace layout or delete an eligible empty workspace. |
 
 A titlebar in the move-window icon identifies a window, while a plain rectangle identifies a workspace. A dashed
 rectangle and plus represent a workspace being created; the optional combined icon contains a titlebar window in
 the new workspace. Management buttons dispatch the existing compositor actions, so their restrictions remain
 unchanged (for example, workspace creation requires a dynamic output).
 
-`group_order` lists all six groups exactly once, left to right, including the optional group even when hidden.
+`group_order` lists unique groups from left to right. Omit a group to hide it, or use an empty array
+to hide all groups. Existing six-group lists remain valid and continue displaying only those groups.
+The four new `*_order` arrays shown above reorder or hide individual actions within their groups
+in row-major order. Omit an action to hide it; an empty array hides the group. Unknown, duplicated,
+or out-of-group action names are rejected.
+
+Force kill uses the configured error color and a distinct lightning icon, rather than the normal close X.
+By default, the first click arms the focused window; a second click on the same control and target within
+1.5 seconds confirms the kill. The armed icon uses the warning color. Moving away or clicking another
+control cancels it. Set `confirm_kill = false` for direct activation. Force kill can terminate other windows
+of the same client and lose unsaved work. Workspace deletion retains the existing empty, anonymous
+workspace and minimum-count safeguards.
 `grid_order` and `window_grid_order` independently arrange the four directions in row-major order:
 top-left, top-right, bottom-left, bottom-right. Each must contain up, right, down and left exactly once.
 `workspace_navigation_order`, `reorder_order`, `create_order` and `create_and_move_order` independently arrange each two-button group
@@ -101,9 +121,9 @@ The previous D-pad layout is no longer displayed; legacy `layout = "dpad"` is ac
 relative to the output's usable area, clamped within it. `button_size`, `gap` (within groups),
 `group_gap` (between groups of the same category), `section_gap` (between window and workspace categories) and
 `margin` are logical pixels. Both group and section spacing follow the configured group order. On outputs too narrow for the entire grid, the
-optional combined group is dropped first, then the management groups; basic navigation remains wherever it fits.
+optional combined group is dropped first, then the additional management groups, then the original management groups; basic navigation remains wherever it fits.
 
-The controls use existing title-bar background and primary text colors, with no new palette required.
+The controls use existing title-bar background and primary text colors, with configured error/warning accents for close/kill. The default opacity is 80%.
 `opacity` sets the overall opacity of the buttons (0 to 1; zero also disables their input).
 Set `blur = true` to blur the content directly behind the rounded buttons independently of desktop/window
 blur; `blur_strength` (0 to 1) controls the strength. The blur uses the radius, passes and other tuning from
