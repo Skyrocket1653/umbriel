@@ -73,60 +73,70 @@ Ordinary single-button mouse and wheel binds require at least one modifier:
 ## Explicit mouse chords
 
 Keyboard modifiers may optionally be enclosed individually, for example `[Mod]+[Ctrl]+E`.
-Existing `Mod+Ctrl+E` bindings remain valid. Multi-button mouse chords must identify
-held buttons explicitly: `[MouseLeft]` is unbuffered, `{MouseMiddle}` marks a
-buffered button. At most one ordinary, unenclosed button may appear in an explicit
-chord. Duplicate buttons, multiple inputs inside a single enclosure, bare
-multi-button chords, and buffered keyboard inputs are rejected with a warning.
+Existing `Mod+Ctrl+E` bindings remain valid. For explicit mouse chords, braces
+mark a detection-window trigger; plain buttons and square-bracketed mouse
+buttons are equivalent continuation inputs. At least one mouse button must
+be annotated. Duplicate buttons, nested enclosures and buffered keyboard
+inputs are rejected.
 
 ```toml
-"[MouseLeft]+[MouseRight]+{MouseMiddle}" = { action = "overview-toggle", allow_when_inhibited = true, repeat = false }
-"[MouseLeft]+[MouseRight]+{MouseBack}+{MouseForward}" = { action = "overview-toggle", chord_buffer_ms = 8 }
+"{MouseMiddle}>MouseRight+MouseForward" = { action = "overview-toggle", allow_when_inhibited = true }
+"{MouseBack}+{MouseForward}>MouseLeft+MouseRight" = { action = "overview-toggle", chord_window_ms = 8 }
 "[Mod]+[MouseLeft]+MouseRight" = "overview-toggle"
 ```
 
-All required mouse buttons must be simultaneously held on the same pointer;
-the final press completes the chord, regardless of press order unless stages are specified. Keyboard modifiers
-must be held at completion. The action fires once until all participating mouse
-buttons have been released. These chords support press actions only; release
-actions and the single-button `layout-scroll-drag` action remain available through
-ordinary bindings. Explicit chords respect `allow_when_inhibited` and
-`allow_when_locked`.
+All required mouse buttons must be simultaneously held on the same pointer.
+The action fires once until all participating mouse buttons have been released.
+These chords support press actions only; release actions and single-button
+`layout-scroll-drag` remain available through ordinary bindings. Explicit
+chords respect `allow_when_inhibited` and `allow_when_locked`.
 
-Buffering defaults to 5 ms for braces, and zero otherwise. The optional
-`chord_buffer_ms` accepts 0–1000 ms, with 0 disabling buffering. If a duration
-is specified without braces, all participating mouse buttons are buffered.
-When several eligible chords buffer the same button, the longest duration wins.
-A completed chord consumes its final press and any participating presses still
-buffered, as well as their releases. A press that has already reached an
-application retains its release. On timeout, or on a quick release that did not
-complete a chord, buffered input enters the normal pointer dispatch path.
-Pending clicks are discarded if pointer focus or overview ownership has changed,
-and on lock/capture transitions, so a delayed click cannot target a new client.
-The delay is not a deadline for completing the chord. Unbuffered buttons have no
-added waiting interval; applications may see earlier unbuffered or expired
-presses before the chord completes.
+### Detection window
+
+A braced button opens a strict chord detection window (5 ms by default).
+Only eligible trigger buttons can open it. Further eligible chord presses
+are intercepted conditionally during that window, without restarting its
+timer. Outside an active window, ordinary continuation clicks are dispatched
+immediately. A chord must complete **before** its deadline; already-forwarded
+or previously held chord members cannot complete a strict chord. A successful
+chord consumes every participating press and paired release.
+
+On timeout, unexpected button press, or release before completion, replay
+deferred presses in original order through the normal pointer dispatch path
+before delivering the interrupting input. Pending clicks are discarded if
+pointer focus or overview ownership has changed, and on lock/capture
+transitions, so a delayed click cannot target a new client.
+
+`chord_window_ms` accepts 0–1000 ms. `chord_buffer_ms` is a compatibility
+alias; do not specify both. For several eligible chords with different
+durations, each binding retains its own deadline; shared inputs may remain
+pending until the longest still-eligible window expires. A nonzero duration
+without braces makes all buttons in the first stage (or all buttons in an
+unordered chord) triggers.
+
+Zero-duration chords without a detection window retain legacy held-button
+matching: only the completing press and release are consumed, and earlier
+presses may reach applications. This is not a way to suppress every click
+without latency.
 
 ### Ordered mouse chords
 
 Use `>` to separate press stages and `+` for buttons in any order within a stage.
 
 ```toml
-"{MouseMiddle}>[MouseLeft]+[MouseRight]" = { action = "overview-toggle", allow_when_inhibited = true }
-"{MouseBack}+{MouseForward}>[MouseLeft]+[MouseRight]" = { action = "overview-toggle" }
-"[Mod]+{MouseMiddle}>[MouseLeft]>[MouseRight]" = "overview-toggle"
+"{MouseMiddle}>MouseRight+MouseForward" = { action = "overview-toggle", chord_window_ms = 5 }
+"{MouseBack}+{MouseForward}>MouseLeft+MouseRight" = "overview-toggle"
+"[Mod]+{MouseMiddle}>MouseLeft>MouseRight" = "overview-toggle"
 ```
 
 Every button in an earlier stage must be pressed and remain held before any
-button in the next stage is pressed. A button already held too early must be
-released and pressed again in the correct order. Each stage needs at least one
-mouse button; keyboard modifiers may only appear in the first stage and are
-checked at completion, not as ordered presses.
+button in the next stage is pressed. A strict window requires a braced trigger
+in the first stage. Each stage needs at least one mouse button; keyboard
+modifiers may only appear in the first stage and are checked as modifier
+conditions, not as ordered presses.
 
-Ordering is independent of buffering: a middle click whose buffer expired can
-still initiate the chord while held. The braces buffer only the enclosed
-buttons. Replace an unordered binding with its ordered equivalent rather than
-keeping both if the unwanted press order must never trigger the action.
+Replace older overlapping unordered or zero-duration bindings if unwanted
+press orders or late presses must never trigger the action.
 
 ## Consumed input
 

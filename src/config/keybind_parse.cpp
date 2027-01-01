@@ -874,14 +874,13 @@ namespace umbriel {
       return false;
     }
     // Plus joins simultaneous inputs, greater-than starts a later stage.
-    // Brackets identify unbuffered held inputs; braces mark inputs to defer.
+    // Brackets optionally identify continuation inputs; braces mark window triggers.
     const bool ordered = tokenStages.back() != 0;
     const bool explicitChord = ordered || std::ranges::any_of(tokens, [](std::string_view token) {
       return token.find_first_of("[]{}") != std::string_view::npos;
     });
     if (explicitChord) {
       Keybind candidate = output;
-      size_t bareButtons = 0;
       bool mouseAnnotation = false;
       bool validMouse = true;
       for (size_t i = 0; i < tokens.size(); ++i) {
@@ -896,7 +895,7 @@ namespace umbriel {
           return false;
         }
         if (const auto bit = mouseChordBit(mouseButtonFromName(token)); bit != 0) {
-          if ((candidate.mouseChord & bit) != 0 || (!held && !buffered && ++bareButtons > 1)) {
+          if ((candidate.mouseChord & bit) != 0) {
             return false;
           }
           candidate.mouseChord |= bit;
@@ -905,7 +904,7 @@ namespace umbriel {
           }
           mouseAnnotation |= held || buffered;
           if (buffered) {
-            candidate.bufferedMouseButtons |= bit;
+            candidate.mouseChordTriggers |= bit;
           }
         } else {
           const auto before = candidate.modifiers;
@@ -925,7 +924,11 @@ namespace umbriel {
         if (ordered && mouseChordStageCount(candidate.mouseChordStages) != tokenStages.back() + 1) {
           return false; // every ordered stage must contain a mouse button
         }
-        candidate.chordBufferMs = candidate.bufferedMouseButtons != 0 ? 5 : 0;
+        if (ordered && candidate.mouseChordTriggers != 0
+            && (candidate.mouseChordTriggers & candidate.mouseChordStages[0]) == 0) {
+          return false; // an ordered window must start in its first stage
+        }
+        candidate.chordWindowMs = candidate.mouseChordTriggers != 0 ? 5 : 0;
         candidate.repeat = false;
         output = std::move(candidate);
         return true;

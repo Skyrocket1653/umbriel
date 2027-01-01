@@ -365,7 +365,7 @@ namespace umbriel {
     );
     void processButton(const void* source, uint32_t timeMsec, uint32_t button, wl_pointer_button_state state);
     void processMouseChordButton(const void* source, uint32_t timeMsec, uint32_t button, wl_pointer_button_state state);
-    void flushMouseChordBuffers(uint32_t now, uint32_t timeMsec);
+    void flushMouseChordBuffers(uint32_t now, uint32_t timeMsec, const void* forceSource = nullptr);
     void scheduleMouseChordTimer(uint32_t now);
     static int onMouseChordTimer(void* data);
     void dispatchButton(const void* source, uint32_t timeMsec, uint32_t button, wl_pointer_button_state state);
@@ -549,9 +549,9 @@ namespace umbriel {
     struct MouseChordDevice {
       const void* source = nullptr;
       MouseChordState state{};
+      MouseChordWindow window{};
       struct Deferred {
         uint32_t button = 0;
-        uint32_t deadline = 0;
         uint64_t sequence = 0;
         wlr_surface* focusedSurface = nullptr;
         bool overviewActive = false;
