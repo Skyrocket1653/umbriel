@@ -157,7 +157,7 @@ namespace umbriel {
   enum OverviewManagementControl : size_t {
     CycleWidth = 16, CycleHeight, Maximize, MaximizeEdges, Fullscreen,
     ToggleFloating, ToggleTabbed, FocusFloating, CloseWindow, KillWindow,
-    ToggleWorkspaceLayout, DeleteWorkspace, OverviewControlCount,
+    ToggleWorkspaceLayout, DeleteWorkspace, PreviousTab, NextTab, OverviewControlCount,
   };
   inline constexpr size_t kOverviewControlCount = OverviewControlCount;
   inline constexpr std::array<std::string_view, kOverviewControlCount - 4> kManagementActionNames{
@@ -168,16 +168,16 @@ namespace umbriel {
       "window-cycle-primary-extent", "window-cycle-secondary-extent", "window-toggle-maximize",
       "window-toggle-maximize-to-edges", "window-toggle-fullscreen", "window-toggle-floating",
       "column-toggle-tabbed", "window-focus-switch-floating", "window-close", "window-kill",
-      "workspace-set-layout toggle", "workspace-delete",
+      "workspace-set-layout toggle", "workspace-delete", "column-focus-tab-previous", "column-focus-tab-next",
   };
   inline constexpr std::array<std::string_view, kOverviewControlCount - 16> kExtraControlNames{
       "cycle_width", "cycle_height", "maximize", "maximize_to_edges", "fullscreen", "toggle_floating",
-      "toggle_tabbed", "focus_floating", "close", "force_kill", "toggle_layout", "delete_workspace",
+      "toggle_tabbed", "focus_floating", "close", "force_kill", "toggle_layout", "delete_workspace", "previous_tab", "next_tab",
   };
   using ExtraControlOrders = std::array<std::vector<size_t>, 4>;
   inline const ExtraControlOrders kDefaultExtraControlOrders{{
       {CycleWidth, Maximize, Fullscreen, CycleHeight, MaximizeEdges},
-      {ToggleFloating, ToggleTabbed, FocusFloating},
+      {ToggleFloating, ToggleTabbed, PreviousTab, NextTab, FocusFloating},
       {CloseWindow, KillWindow},
       {ToggleWorkspaceLayout, DeleteWorkspace},
   }};

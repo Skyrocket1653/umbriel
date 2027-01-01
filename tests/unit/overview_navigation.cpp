@@ -360,6 +360,10 @@ UMBRIEL_TEST(expandedGridIsOrderedFitsUserOutputAndPreservesActionIds) {
   CHECK(b[8].x > b[CloseWindow].x);
   CHECK(b[ToggleWorkspaceLayout].x > b[14].x);
   CHECK_EQ(b[DeleteWorkspace].x + 64, 2544);
+  CHECK_EQ(kManagementActionNames[PreviousTab - 4], std::string_view{"column-focus-tab-previous"});
+  CHECK_EQ(kManagementActionNames[NextTab - 4], std::string_view{"column-focus-tab-next"});
+  CHECK(parseExtraControlOrder(1, {"previous_tab", "next_tab"}).has_value());
+  CHECK(!parseExtraControlOrder(0, {"previous_tab"}).has_value());
   CHECK_EQ(kManagementActionNames[KillWindow - 4], std::string_view{"window-kill"});
   CHECK_EQ(kManagementActionNames[ToggleWorkspaceLayout - 4], std::string_view{"workspace-set-layout toggle"});
   for (size_t i = 0; i < b.size(); ++i) {
