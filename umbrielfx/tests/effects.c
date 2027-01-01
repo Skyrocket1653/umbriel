@@ -2198,6 +2198,17 @@ static bool test_visible_in_box(struct fixture* fixture) {
   wlr_scene_node_set_enabled(&frame->node, false);
   ok &= check(!wlr_scene_node_visible_in_box(&leaf->node, &output), "a leaf under a disabled tree is not visible");
   ok &= check(!wlr_scene_node_visible_in_box(NULL, &output), "a null node is not visible");
+  // Fullscreen exterior chalk/solid rings have a square empty hole. A
+  // fully covered output must not count as a visible border or be animated.
+  struct wlr_scene_border* border = wlr_scene_border_create(&scene->tree, white, white);
+  wlr_scene_border_set_geometry(
+      border, 12, 12, 2, 0, (struct clipped_region){.area = {2, 2, 8, 8}},
+      (struct fx_corner_radii){0}, (struct fx_corner_radii){0}
+  );
+  wlr_scene_node_set_position(&border->node, 2, 2);
+  const struct wlr_box hole = {4, 4, 8, 8}, exposed = {2, 4, 4, 8};
+  ok &= check(!wlr_scene_node_visible_in_box(&border->node, &hole), "square hole does not draw");
+  ok &= check(wlr_scene_node_visible_in_box(&border->node, &exposed), "exposed fullscreen border remains visible");
   wlr_scene_node_destroy(&scene->tree.node);
   return ok;
 }

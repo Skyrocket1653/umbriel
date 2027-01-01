@@ -592,6 +592,7 @@ blur_optimized = false
 # caption_show_title = true
 # caption_show_app_id = true
 # caption_show_state = true
+# caption_show_screencast = true
 # caption_show_labels = true
 # caption_font = "" # Empty inherits appearance.title_bar.font.
 # caption_padding = 8
@@ -603,8 +604,8 @@ blur_optimized = false
 # right_button_pan = true # Drag with the right button to navigate, like the middle button.
 # fullscreen_focus_border = true # Overview-only fullscreen ring.
 # maximized_edges_focus_border = true # Overview-only maximized-to-edges ring.
-# fullscreen_border_style = "solid"
-# maximized_edges_border_style = "chalk" # Uses the window rule chalk palette by default.
+# fullscreen_border_style = "chalk" # Optional; inherits window border style.
+# maximized_edges_border_style = "chalk" # Optional; inherits window border style.
 # [overview.maximized_edges_border_chalk] # Optional preview-specific chalk overrides.
 # foreground = ["#B5B5B5FF"]
 # [overview.navigation_controls]
@@ -615,7 +616,7 @@ blur_optimized = false
 # opacity = 1.0
 # blur = false
 # blur_strength = 1.0
-# button_size = 32
+# button_size = 48
 # gap = 4
 # margin = 16
 #

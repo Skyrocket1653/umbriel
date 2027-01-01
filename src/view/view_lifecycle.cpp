@@ -844,6 +844,7 @@ namespace umbriel {
     cancelPositionAnimation();
     m_effects.detach();
     m_ssdFrame.reset();
+    m_decoration.setFullscreenExterior(false);
     m_decoration.setBordersEnabled(false);
     m_decoration.hideEffects();
     m_presentation.setBackdropEnabled(false);

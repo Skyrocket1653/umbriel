@@ -572,11 +572,14 @@ namespace umbriel {
   void View::syncNativeBorder(int contentWidth, int contentHeight) {
     const auto& rule = resolvedRules();
     auto* outer = m_decoration.borderNode();
-    if (!rule.borderStyle && !rule.borderPlacement && m_insetBorder == nullptr && !m_chalkBorder) {
-      return;
-    }
-    const auto style = rule.borderStyle.value_or(BorderStyle::Solid);
+    const auto style = rule.borderStyle.value_or(config().appearance.border.style);
     const bool inset = rule.borderPlacement.value_or(BorderPlacement::Outside) == BorderPlacement::Inset;
+    const bool exterior = m_mapped && scheduledFullscreen() && !inset && style != BorderStyle::Off;
+    if (m_decoration.fullscreenExterior() != exterior) {
+      m_decoration.setFullscreenExterior(exterior);
+      m_decoration.updateBorderGeometry(contentWidth, contentHeight, titleBarHeight());
+    }
+
     const int borderWidth = rule.borderWidth.value_or(config().appearance.borderWidth);
     const auto insetWidth = [borderWidth](int width, int height) {
       return std::min(borderWidth, (std::min(width, height) - 1) / 2);
@@ -592,9 +595,12 @@ namespace umbriel {
     }
     const bool chalk = m_mapped
         && style == BorderStyle::Chalk
-        && (inset ? showInset && m_insetBorder != nullptr : outer != nullptr && decorated());
+        && (inset ? showInset && m_insetBorder != nullptr : outer != nullptr && (decorated() || m_decoration.fullscreenExterior()));
     auto settings = config().appearance.border.chalk;
     settings.overlay(rule.borderChalk);
+    if (scheduledFullscreen() && !settings.background) {
+      settings.background = ChalkColor{0, 0, 0, 0};
+    }
     if (!settings.foreground) {
       settings.foreground = config().colors.defaultChalkForeground(
           floating(), m_borderFocusedState, m_server->viewCaptured(*this), currentFullscreen()

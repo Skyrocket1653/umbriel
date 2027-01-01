@@ -1018,6 +1018,7 @@ namespace umbriel {
 
     struct Appearance {
       struct Border {
+        BorderStyle style = BorderStyle::Chalk;
         bool inCapture = false;
         ChalkSettings chalk;
         bool operator==(const Border&) const = default;
@@ -1322,6 +1323,7 @@ namespace umbriel {
       bool captionShowTitle = true;
       bool captionShowAppId = true;
       bool captionShowState = true;
+      bool captionShowScreencast = true;
       bool captionShowLabels = true;
       std::string captionFont; // Empty inherits the title-bar font.
       int captionPadding = 8;
@@ -1332,7 +1334,7 @@ namespace umbriel {
       // Favorite badge keys in preference order, one ASCII character each.
       std::string shortcutKeys = "1234567890";
       // Enable right-button drag navigation in the overview.
-      bool rightButtonPan = false;
+      bool rightButtonPan = true;
       struct NavigationControls {
         bool enabled = true;
         NavigationAnchor anchor = NavigationAnchor::BottomRight;
@@ -1350,7 +1352,7 @@ namespace umbriel {
         double opacity = 1.0;
         bool blur = false;
         double blurStrength = 1.0;
-        int buttonSize = 32;
+        int buttonSize = 48;
         int gap = 4;
         int margin = 16;
         int x = 0;
@@ -1360,8 +1362,8 @@ namespace umbriel {
       // Preserve a focus ring around fullscreen previews without changing the live fullscreen geometry.
       bool fullscreenFocusBorder = true;
       bool maximizedEdgesFocusBorder = true;
-      BorderStyle fullscreenBorderStyle = BorderStyle::Solid;
-      BorderStyle maximizedEdgesBorderStyle = BorderStyle::Chalk;
+      std::optional<BorderStyle> fullscreenBorderStyle;
+      std::optional<BorderStyle> maximizedEdgesBorderStyle;
       // Optional overrides over the normal global and window-specific chalk settings.
       ChalkSettings fullscreenBorderChalk;
       ChalkSettings maximizedEdgesBorderChalk;

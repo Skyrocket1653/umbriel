@@ -42,7 +42,7 @@ A rule can also set `blur_client_requests = true` when the global default is `fa
 
 | Key                              | Default | Description                                                                                                                     |
 | -------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `border.style`           | global  | Native border style: `"off"`, `"solid"`, or `"chalk"`; default `"solid"`.                                                       |
+| `border.style`           | global  | Native border style: `"off"`, `"solid"`, or `"chalk"`; inherits `appearance.border.style` (default `"chalk"`).                                                       |
 | `border.placement`       | global  | Draw `"outside"` the window (default) or `"inset"`, including fullscreen windows. Insets use `border_width`.                    |
 | `border.in_capture`      | global  | Include inset borders in individual window captures; inherits `appearance.border.in_capture`, default `false`.                  |
 | `border.chalk`           | global  | A table overriding shared [`appearance.border.chalk`](appearance.md#native-chalk-borders) settings for this window.             |
