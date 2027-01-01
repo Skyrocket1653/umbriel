@@ -382,7 +382,10 @@ namespace umbriel {
     // Mouse matching respects lock permissions but is unaffected by keyboard shortcut inhibition.
     const Keybind* matchMouseBind(uint32_t button, uint32_t modifiers, bool onRelease = false) const;
     const Keybind* matchMouseChord(const MouseChordState& state, MouseChordMask latest, uint32_t modifiers) const;
-    int mouseChordBufferDelay(MouseChordMask button, uint32_t modifiers) const;
+    // A positive duration defines a strict detection window, anchored to its starter.
+    const Keybind* matchMouseChordWindow(const MouseChordState& state, MouseChordMask starter,
+                                        MouseChordMask latest, uint32_t elapsed, uint32_t modifiers,
+                                        int& windowMs) const;
     bool releaseBindAllowed(const Keybind& bind) const;
     PendingReleases& pendingReleases() { return m_pendingReleases; }
     // Dispatch only after the release has been delivered/consumed and its interactive grab has ended. An action that
