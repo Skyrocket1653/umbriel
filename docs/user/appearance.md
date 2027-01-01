@@ -211,7 +211,7 @@ offset_y = 2
 
 ## Native chalk borders
 
-Set `border.style = "chalk"` in a window rule to fill the native border with an animated speckle pattern. The default style is `"solid"`. Set `border.placement = "inset"` to draw inside the window, including fullscreen windows, without reserving space. Inset borders use the rule's `border_width`. The default placement is `"outside"`.
+Set `border.style = "chalk"` in a window rule to fill the native border with an animated speckle pattern. The global default is `style = "chalk"` in `[appearance.border]`; window rules can override it with `solid` or `off`. Fullscreen uses a square exterior ring only, with no layout inset, and overview inherits the window style unless overridden. The empty hole of the exterior ring does not prevent direct scanout. Set `border.placement = "inset"` to draw inside the window, including fullscreen windows, without reserving space. Inset borders use the rule's `border_width`. The default placement is `"outside"`.
 
 ```toml
 [appearance.border.chalk]
@@ -227,15 +227,15 @@ patterns_per_set = 4
 palette_repeats = 1.0
 randomize_initial_pattern = true
 background = "#000000FF"
-foreground = ["#ABB2BFFF"]
+foreground = ["#B5B5B5FF"]
 
 [[window_rule]]
 match.is_fullscreen = true
 match.is_cast_target = true
 border.style = "chalk"
-border.placement = "inset"
+border.placement = "outside"
 border_width = 4
-border.chalk = { randomize_initial_pattern = false, background = "#00000000", foreground = ["#E05561FF"] }
+border.chalk = { randomize_initial_pattern = false, background = "#00000000", foreground = ["#BDA86BFF"] }
 
 [appearance.screen.inner_border]
 in_capture = false
@@ -244,8 +244,8 @@ when_not_casting = { style = "off" }
 [appearance.screen.inner_border.when_casting]
 style = "chalk"
 width = 4
-chalk = { randomize_initial_pattern = false, background = "#00000000", foreground = ["#E05561FF"] }
-unfocused_chalk = { foreground = ["#8F3944FF"] }
+chalk = { randomize_initial_pattern = false, background = "#00000000", foreground = ["#BDA86BFF"] }
+unfocused_chalk = { foreground = ["#807342FF"] }
 ```
 
 Inset borders can appear in individual window captures. Set `in_capture = true` in `[appearance.border]` to enable this by default, or set `border.in_capture = true` or `false` on a matching window rule. This defaults to false. It applies to solid and chalk insets, including fullscreen insets, and is independent of the output-wide border's capture setting.

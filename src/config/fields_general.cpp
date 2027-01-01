@@ -266,6 +266,7 @@ namespace umbriel {
           ),
       };
       static const registry::Fields<A::Border> border{
+          registry::choice("style", &A::Border::style, borderStyles()),
           boolean("in_capture", &A::Border::inCapture),
           registry::table("chalk", &A::Border::chalk, chalkFields()),
       };
@@ -538,6 +539,7 @@ namespace umbriel {
           boolean("caption_show_title", &O::captionShowTitle),
           boolean("caption_show_app_id", &O::captionShowAppId),
           boolean("caption_show_state", &O::captionShowState),
+          boolean("caption_show_screencast", &O::captionShowScreencast),
           boolean("caption_show_labels", &O::captionShowLabels),
           registry::text("caption_font", &O::captionFont),
           registry::integer("caption_padding", 0, 32, &O::captionPadding),

@@ -549,7 +549,7 @@ namespace umbriel {
       return width > 0 ? std::max(1, static_cast<int>(std::lround(width * frameZoom))) : 0;
     };
     const auto& rule = view->resolvedRules();
-    const auto style = rule.borderStyle.value_or(BorderStyle::Solid);
+    const auto style = rule.borderStyle.value_or(config().appearance.border.style);
     const bool inset = rule.borderPlacement == BorderPlacement::Inset;
     const auto& appearance = config().appearance;
     const double progress = std::clamp(m_progress, 0.0, 1.0);
@@ -557,7 +557,8 @@ namespace umbriel {
     // independently without a client configure; the exterior frame mode never masks its rectangular content.
     const bool fullscreen = view->currentFullscreen();
     const auto& overviewSettings = config().overview;
-    const auto edgeStyle = fullscreen ? overviewSettings.fullscreenBorderStyle : overviewSettings.maximizedEdgesBorderStyle;
+    const auto edgeStyle = (fullscreen ? overviewSettings.fullscreenBorderStyle
+                                       : overviewSettings.maximizedEdgesBorderStyle).value_or(style);
     const bool edgePreview = !m_spread && edgeStyle != BorderStyle::Off
         && (fullscreen ? overviewSettings.fullscreenFocusBorder
                        : view->maximizedToEdges() && overviewSettings.maximizedEdgesFocusBorder);
@@ -709,14 +710,24 @@ namespace umbriel {
     layoutCardShadow(card, z, pose.shadowAlpha);
     const float presentedOpacity = view->presentedOpacity() * cardOpacity;
 
+    if (edgeRing && card.fullscreenFocusBorder == nullptr) {
+      const auto color = tint(config().colors.accentPrimary, 1.0);
+      card.fullscreenFocusBorder = wlr_scene_border_create(card.tree, color.data(), color.data());
+    }
+    // In overview an exterior chalk ring replaces the legacy inset recording frame.
+    // Fade the inset out as the exterior fades in; preserve explicit inset-only styles.
+    const bool transferInset = inset && edgeRing && card.fullscreenFocusBorder != nullptr
+        && style == BorderStyle::Chalk && edgeStyle == BorderStyle::Chalk;
+    const float borderOpacity = presentedOpacity * (transferInset ? 1.0F - static_cast<float>(progress) : 1.0F);
     const int insetWidth = std::min(
         scaledWidth(rule.borderWidth.value_or(config().appearance.borderWidth)), (std::min(contentW, contentH) - 1) / 2
     );
     const bool borderVisible =
-        style != BorderStyle::Off && (inset ? insetWidth > 0 : decorated && innerWidth + outerWidth > 0);
+        style != BorderStyle::Off && (!transferInset || progress < 1.0)
+        && (inset ? insetWidth > 0 : decorated && innerWidth + outerWidth > 0);
     wlr_scene_node_set_enabled(&card.border->node, borderVisible);
     const bool chalk = borderVisible && style == BorderStyle::Chalk;
-    updatePreviewBorderPattern(card, *view, *card.border, card.chalkBorder, chalk, presentedOpacity);
+    updatePreviewBorderPattern(card, *view, *card.border, card.chalkBorder, chalk, borderOpacity);
     int opaqueBorderWidth = 0;
     if (borderVisible) {
       if (inset) {
@@ -745,8 +756,8 @@ namespace umbriel {
             card.border->node.y - static_cast<int>(std::lround(view->titleBarHeight() * z))
         );
       }
-      const std::array<float, 4> innerColor = tint(cardBorderColor(card, liveTarget), presentedOpacity);
-      const std::array<float, 4> outerColor = tint(view->borderColors().outer, presentedOpacity);
+      const std::array<float, 4> innerColor = tint(cardBorderColor(card, liveTarget), borderOpacity);
+      const std::array<float, 4> outerColor = tint(view->borderColors().outer, borderOpacity);
       wlr_scene_border_set_colors(card.border, innerColor.data(), outerColor.data());
       constexpr float kOverlapAlpha = 0.85F;
       if (!inset && chalk && card.chalkBorder->opaque()) {
@@ -755,15 +766,10 @@ namespace umbriel {
         opaqueBorderWidth = innerWidth + (outerColor[3] >= kOverlapAlpha ? outerWidth : 0);
       }
     }
-    if (edgeRing && card.fullscreenFocusBorder == nullptr) {
-      const auto color = tint(config().colors.accentPrimary, 1.0);
-      card.fullscreenFocusBorder = wlr_scene_border_create(card.tree, color.data(), color.data());
-    }
     if (card.fullscreenFocusBorder != nullptr) {
       auto* ring = card.fullscreenFocusBorder;
       wlr_scene_node_set_enabled(&ring->node, edgeRing);
-      // The exterior preview ring has its own pattern lifetime, independent of any
-      // live inset screencast border drawn on the same window.
+      // The exterior ring has its own pattern lifetime and inherits the resolved style.
       const auto& edgeChalk = fullscreen ? overviewSettings.fullscreenBorderChalk
                                         : overviewSettings.maximizedEdgesBorderChalk;
       updatePreviewBorderPattern(
@@ -962,6 +968,9 @@ namespace umbriel {
     settings.overlay(view.resolvedRules().borderChalk);
     if (overrides != nullptr) {
       settings.overlay(*overrides);
+    }
+    if (view.currentFullscreen() && !settings.background) {
+      settings.background = ChalkColor{0, 0, 0, 0};
     }
     if (!settings.foreground) {
       settings.foreground = config().colors.defaultChalkForeground(
@@ -1189,6 +1198,11 @@ namespace umbriel {
             .maximized = view->currentMaximized(),
         });
         fields.state = label("State:") + styled(state, primary, true);
+      }
+      if (settings.captionShowScreencast && m_server->viewCaptured(*view)) {
+        fields.screencast = settings.captionShowLabels
+            ? label("Screencast:") + styled("Active", colors.warning, true)
+            : styled("Screencast active", colors.warning, true);
       }
       std::string markup = captionSingleLine(fields);
       captionOn = !markup.empty();
@@ -1678,8 +1692,10 @@ namespace umbriel {
     if (!boxes && settings.managementEnabled) {
       boxes = makeBoxes(false, false, ExtraControlOrders{});
     }
+    // Keep the fixed overlay visible during pointer panning. Hit testing still
+    // excludes active pans, so dragging across a button never invokes its action.
     const bool visible = settings.enabled && settings.opacity > 0.0 && interactive() && !m_spread && m_progress > 0.5
-        && !cardDragging() && !pointerScrollPressed() && boxes.has_value();
+        && !cardDragging() && boxes.has_value();
     if (!visible) {
       if (state.navigationControls != nullptr) {
         wlr_scene_node_set_enabled(&state.navigationControls->node, false);

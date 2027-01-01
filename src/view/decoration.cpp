@@ -24,13 +24,27 @@ namespace umbriel {
     // The punched hole protects client content, so keep the border above the
     // toplevel surface that would otherwise cover its outermost pixels.
     wlr_scene_node_raise_to_top(&m_borderTree->node);
+    wlr_scene_node_set_enabled(&m_borderTree->node, m_bordersEnabled || m_fullscreenExterior);
   }
 
-  bool ViewDecoration::bordersVisible() const { return m_borderTree != nullptr && m_borderTree->node.enabled; }
+  bool ViewDecoration::bordersVisible() const {
+    return m_borderTree != nullptr && m_bordersEnabled && !m_fullscreenExterior;
+  }
 
   void ViewDecoration::setBordersEnabled(bool enabled) {
+    m_bordersEnabled = enabled;
     if (m_borderTree != nullptr) {
-      wlr_scene_node_set_enabled(&m_borderTree->node, enabled);
+      wlr_scene_node_set_enabled(&m_borderTree->node, enabled || m_fullscreenExterior);
+    }
+  }
+
+  void ViewDecoration::setFullscreenExterior(bool enabled) {
+    if (m_fullscreenExterior == enabled) {
+      return;
+    }
+    m_fullscreenExterior = enabled;
+    if (m_borderTree != nullptr) {
+      wlr_scene_node_set_enabled(&m_borderTree->node, m_bordersEnabled || enabled);
     }
   }
 
@@ -39,6 +53,16 @@ namespace umbriel {
       return;
     }
 
+    if (m_fullscreenExterior) {
+      // The hole is the entire rectangular client; no layout inset, corner clip or
+      // decoration effect margin is allowed to intrude into fullscreen content.
+      const int inner = m_fullscreenBorderWidth;
+      const int outer = m_fullscreenOuterWidth;
+      wlr_scene_node_set_position(&m_borderTree->node, 0, 0);
+      applyBorderGeometry(m_border, makeBorderRing(contentWidth, contentHeight, 0, inner, outer, 0,
+          CornerClip::Border), inner, outer);
+      return;
+    }
     wlr_scene_node_set_position(&m_borderTree->node, 0, -topExtension);
     applyBorderGeometry(
         m_border,
@@ -66,6 +90,12 @@ namespace umbriel {
   bool ViewDecoration::borderGeometryStale(int contentWidth, int contentHeight, int topExtension) const {
     if (m_border == nullptr) {
       return false;
+    }
+    if (m_fullscreenExterior) {
+      const BorderRing ring = makeBorderRing(contentWidth, contentHeight, 0, m_fullscreenBorderWidth,
+          m_fullscreenOuterWidth, 0, CornerClip::Border);
+      return m_border->width != ring.box.width || m_border->height != ring.box.height
+          || m_borderTree->node.y != 0;
     }
     const BorderRing ring = makeBorderRing(
         contentWidth, contentHeight + topExtension, m_cornerRadius, m_borderWidth, m_outerBorderWidth,
@@ -139,11 +169,14 @@ namespace umbriel {
     const int outerBorderWidth = rule.outerBorderWidth.value_or(appearance.outerBorderWidth);
     const int cornerRadius = rule.cornerRadius.value_or(appearance.cornerRadius);
     const FrameWidths widths = cornerFrameWidths(cornerRadius, borderWidth, outerBorderWidth, appearance.cornerClip);
-    const bool changed = widths.inner != m_borderWidth
+    const bool changed = borderWidth != m_fullscreenBorderWidth || outerBorderWidth != m_fullscreenOuterWidth
+        || widths.inner != m_borderWidth
         || widths.outer != m_outerBorderWidth
         || cornerRadius != m_cornerRadius
         || appearance.cornerClip != m_cornerClip
         || rule.shadow != m_ruleShadow;
+    m_fullscreenBorderWidth = borderWidth;
+    m_fullscreenOuterWidth = outerBorderWidth;
     m_borderWidth = widths.inner;
     m_outerBorderWidth = widths.outer;
     m_cornerRadius = cornerRadius;

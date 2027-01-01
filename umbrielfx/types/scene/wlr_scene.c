@@ -960,8 +960,31 @@ static void scene_node_visibility(struct wlr_scene_node* node, pixman_region32_t
   pixman_region32_union(visible, visible, &node->visible);
 }
 
+// A square exterior ring contributes nothing inside its exact rectangular
+// hole. Never cull transformed, rounded or effect-bearing borders.
+static bool scene_border_hole_contains_box(
+    struct wlr_scene_node* node, int lx, int ly, const struct wlr_box* box
+) {
+  if (node->type != WLR_SCENE_NODE_BORDER || scene_presentation_transform(node).active
+      || effect_over_node(node) != NULL) {
+    return false;
+  }
+  struct wlr_scene_border* border = wlr_scene_border_from_node(node);
+  const struct wlr_box* hole = &border->clipped_region.area;
+  return !border->clipped_region.inside && fx_corner_radii_is_empty(&border->clipped_region.corners)
+      && hole->width > 0 && hole->height > 0
+      && lx + hole->x <= box->x && ly + hole->y <= box->y
+      && lx + hole->x + hole->width >= box->x + box->width
+      && ly + hole->y + hole->height >= box->y + box->height;
+}
+
 bool wlr_scene_node_visible_in_box(struct wlr_scene_node* node, const struct wlr_box* box) {
   if (node == NULL) {
+    return false;
+  }
+  int lx, ly;
+  if (node->type == WLR_SCENE_NODE_BORDER && wlr_scene_node_coords(node, &lx, &ly)
+      && scene_border_hole_contains_box(node, lx, ly, box)) {
     return false;
   }
   pixman_region32_t visible;
@@ -3070,6 +3093,11 @@ static bool construct_render_list_iterator(
     if (scene_buffer_matches_background(scene_buffer, data->background_color)) {
       return false;
     }
+  }
+
+  if (!data->highlight_transparent_region && data->effect_expand == 0
+      && scene_border_hole_contains_box(node, lx, ly, &data->box)) {
+    return false;
   }
 
   pixman_region32_t intersection;

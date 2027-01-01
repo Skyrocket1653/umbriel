@@ -29,11 +29,11 @@ caption_opacity = 1.0
 caption_blur = true
 caption_blur_strength = 1.0
 shortcut_keys = "1234567890"
-right_button_pan = false
+right_button_pan = true
 fullscreen_focus_border = true
 maximized_edges_focus_border = true
-fullscreen_border_style = "solid"
-maximized_edges_border_style = "chalk"
+# fullscreen_border_style = "chalk" # Optional; inherits window border style.
+# maximized_edges_border_style = "chalk" # Optional; inherits window border style.
 
 [overview.navigation_controls]
 enabled = true
@@ -58,7 +58,7 @@ section_gap = 20
 opacity = 1.0
 blur = false
 blur_strength = 1.0
-button_size = 32
+button_size = 48
 gap = 4
 margin = 16
 # x = 0 # Used with anchor = "custom"
@@ -76,13 +76,14 @@ margin = 16
 | `titles`                   | `true`         | Show each window's title along the bottom of its card.       |
 | `close_buttons`            | `false`         | Show a close button on each card.                            |
 | `shortcut_keys`            | `"1234567890"` | Preferred keys for shortcut badges.                          |
-| `right_button_pan`         | `false`        | Also navigate the overview with a right-button drag.         |
+| `right_button_pan`         | `true`        | Also navigate the overview with a right-button drag.         |
 | `fullscreen_focus_border`  | `true`         | Draw an overview-only frame around fullscreen previews. |
 | `maximized_edges_focus_border` | `true` | Draw an overview-only frame around maximized-to-edges previews. |
-| `fullscreen_border_style` | `"solid"` | Fullscreen preview frame style: `solid`, `chalk` or `off`. |
-| `maximized_edges_border_style` | `"chalk"` | Maximized-to-edges preview frame style: `solid`, `chalk` or `off`. |
+| `fullscreen_border_style` | inherited | Fullscreen preview frame style: `solid`, `chalk` or `off`; omit to inherit. |
+| `maximized_edges_border_style` | inherited | Maximized-to-edges preview frame style: `solid`, `chalk` or `off`; omit to inherit. |
 | `caption_show_title`, `caption_show_app_id`, `caption_show_state` | `true` | Independently show the title, app ID and window state. Layout membership and presentation are combined, for example Tabbed / Maximized to edges. |
-| `caption_show_labels` | `true` | Show the Title, App ID and State labels. |
+| `caption_show_screencast` | `true` | Show a yellow Screencast: Active indicator on captured windows only. |
+| `caption_show_labels` | `true` | Show the Title, App ID, State and Screencast labels. |
 | `caption_font` | `""` | Pango font description; empty inherits the title-bar font. |
 | `caption_padding` | `8` | Horizontal padding in logical pixels; vertical padding is half. |
 | `caption_wrap` | `true` | Wrap the title and metadata onto multiple lines when there is enough height; otherwise use one ellipsized line. |
@@ -147,6 +148,8 @@ relative to the output's usable area, clamped within it. `button_size`, `gap` (w
 `margin` are logical pixels. Both group and section spacing follow the configured group order. On outputs too narrow for the entire grid, the
 optional combined group is dropped first, then the additional management groups, then the original management groups; basic navigation remains wherever it fits.
 
+The controls stay visible while right- or middle-button panning; clicks cannot activate them until the pan is released. The default button size is 48 logical pixels.
+
 The controls use existing title-bar background and primary text colors, with configured error/warning accents for close/kill. The default opacity is 100% (fully opaque once the overview animation settles).
 `opacity` sets the overall opacity of the buttons (0 to 1; zero also disables their input).
 Set `blur = true` to blur the content directly behind the rounded buttons independently of desktop/window
@@ -157,7 +160,7 @@ Fullscreen cards can round while entering the workspace overview, returning to s
 on exit. They obey `appearance.corner_clip`. The `content` mode clips only the mirror, while `border`
 leaves the entire client rectangular and rounds an exterior ring. In border mode unfocused fullscreen previews also
 get their unfocused frame when space permits. Solid frames use the corresponding colors from `[colors.overview]`.
-Chalk frames use the existing global and matching window-rule chalk settings, including floating and recording colors.
+Both edge preview styles inherit the resolved window border style, chalk by default. Chalk frames use the existing global and matching window-rule chalk settings, including floating and recording colors. An existing inset chalk frame fades into the exterior ring instead of doubling it. Fullscreen recording indicators are yellow exterior frames by default, not insets; the caption also shows Screencast: Active.
 To override those settings specifically for previews, use `[overview.fullscreen_border_chalk]` or
 `[overview.maximized_edges_border_chalk]` (the same keys as `[appearance.border.chalk]`).
 Actual fullscreen and maximized-to-edges geometry is unchanged. The configured minimum frame width is scaled with the zoom;

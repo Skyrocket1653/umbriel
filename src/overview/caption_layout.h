@@ -36,6 +36,7 @@ namespace umbriel {
     std::string title;
     std::string appId;
     std::string state;
+    std::string screencast{};
   };
 
   inline std::string joinCaptionFields(std::initializer_list<std::string_view> fields, std::string_view separator) {
@@ -53,7 +54,7 @@ namespace umbriel {
   }
 
   inline std::string captionSingleLine(const CaptionFields& fields) {
-    return joinCaptionFields({fields.title, fields.appId, fields.state}, " · ");
+    return joinCaptionFields({fields.title, fields.appId, fields.state, fields.screencast}, " · ");
   }
 
   struct CaptionLayout {
@@ -77,9 +78,9 @@ namespace umbriel {
       return {single, true};
     }
     if (wrap) {
-      const auto metadata = joinCaptionFields({fields.appId, fields.state}, " · ");
+      const auto metadata = joinCaptionFields({fields.appId, fields.state, fields.screencast}, " · ");
       const auto stacked = joinCaptionFields({fields.title, metadata}, "\n");
-      const auto separated = joinCaptionFields({fields.title, fields.appId, fields.state}, "\n");
+      const auto separated = joinCaptionFields({fields.title, fields.appId, fields.state, fields.screencast}, "\n");
       for (const auto* candidate : {&stacked, &separated, &single}) {
         const auto size = measure(*candidate, maxWidth, false);
         if (size.logicalWidth <= maxWidth && size.logicalHeight <= maxHeight) {
@@ -89,7 +90,7 @@ namespace umbriel {
     }
     // If even a wrapped caption cannot fit, keep the state at the beginning
     // instead of letting a long title push the most useful status off the card.
-    return {joinCaptionFields({fields.state, fields.title, fields.appId}, " · "), true};
+    return {joinCaptionFields({fields.screencast, fields.state, fields.title, fields.appId}, " · "), true};
   }
 
 } // namespace umbriel

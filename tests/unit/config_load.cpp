@@ -1816,6 +1816,7 @@ close_buttons = true
 caption_show_title = false
 caption_show_app_id = false
 caption_show_state = false
+caption_show_screencast = false
 caption_show_labels = false
 caption_font = "sans 12"
 caption_padding = 10
@@ -1827,6 +1828,8 @@ fullscreen_focus_border = false
 maximized_edges_focus_border = false
 fullscreen_border_style = "chalk"
 maximized_edges_border_style = "solid"
+[appearance.border]
+style = "solid"
 [overview.maximized_edges_border_chalk]
 foreground = ["#AA92B5FF"]
 pattern_sets = 6
@@ -1842,7 +1845,8 @@ maximized_edges_border_unfocused = "#556677FF"
   CHECK(store.reload().success);
   const auto& o = store.config().overview;
   CHECK(o.closeButtons && !o.captionShowTitle && !o.captionShowAppId && !o.captionShowState);
-  CHECK(!o.captionWrap && !o.captionBlur && !o.captionShowLabels);
+  CHECK(!o.captionWrap && !o.captionBlur && !o.captionShowLabels && !o.captionShowScreencast);
+  CHECK_EQ(store.config().appearance.border.style, umbriel::BorderStyle::Solid);
   CHECK_EQ(o.captionFont, "sans 12");
   CHECK_EQ(o.captionPadding, 10);
   CHECK_EQ(o.captionBlurStrength, 0.5);
@@ -1864,8 +1868,12 @@ maximized_edges_border_unfocused = "#556677FF"
   CHECK(store.config().overview.captionWrap && store.config().overview.captionBlur);
   CHECK(store.config().overview.captionShowLabels && store.config().overview.captionFont.empty());
   CHECK_EQ(store.config().overview.captionOpacity, 1.0);
-  CHECK_EQ(store.config().overview.fullscreenBorderStyle, umbriel::BorderStyle::Solid);
-  CHECK_EQ(store.config().overview.maximizedEdgesBorderStyle, umbriel::BorderStyle::Chalk);
+  CHECK(!store.config().overview.fullscreenBorderStyle.has_value());
+  CHECK(!store.config().overview.maximizedEdgesBorderStyle.has_value());
+  CHECK(store.config().overview.captionShowScreencast);
+  CHECK(store.config().overview.rightButtonPan);
+  CHECK_EQ(store.config().overview.navigationControls.buttonSize, 48);
+  CHECK_EQ(store.config().appearance.border.style, umbriel::BorderStyle::Chalk);
   CHECK(!store.config().overview.maximizedEdgesBorderChalk.foreground.has_value());
   CHECK(!store.config().colors.overview.captionBackground.has_value());
 }

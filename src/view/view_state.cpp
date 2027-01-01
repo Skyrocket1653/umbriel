@@ -1138,6 +1138,7 @@ namespace umbriel {
       }
     }
     m_decoration.setBordersEnabled(!fullscreen);
+    updateBorderGeometry();
     applyCornerRadius();
     updateBlur();
     updateShadow();

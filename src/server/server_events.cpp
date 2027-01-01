@@ -698,6 +698,10 @@ namespace umbriel {
             return capture->source == source;
           })) {
         view->refreshStateRuleEffects();
+        if (m_overview != nullptr && m_overview->active()) {
+          m_overview->onViewPresentationChanged(view.get());
+          view->scheduleFrame();
+        }
       }
     }
   }

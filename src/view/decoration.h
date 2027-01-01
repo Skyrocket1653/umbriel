@@ -23,12 +23,14 @@ namespace umbriel {
   public:
     // The single node resolves inner and outer colors from one shared curve.
     void ensureBorders(wlr_scene_tree* parent);
-    // True while the ring exists and is showing. Fullscreen disables the tree
-    // rather than destroying it, so existence alone does not answer this.
+    // True only when the normal decoration reserves space. A fullscreen
+    // exterior ring is visual only, never a layout inset.
     bool bordersVisible() const;
     wlr_scene_tree* borderTree() const { return m_borderTree; }
     wlr_scene_border* borderNode() const { return m_border; }
     void setBordersEnabled(bool enabled);
+    void setFullscreenExterior(bool enabled);
+    bool fullscreenExterior() const { return m_fullscreenExterior; }
     void updateBorderGeometry(int contentWidth, int contentHeight, int topExtension);
     // `alpha` premultiplies the border color so a fading view's ring fades with it.
     void setBorderRawColors(const std::array<float, 4>& inner, const std::array<float, 4>& outer, float alpha);
@@ -93,9 +95,13 @@ namespace umbriel {
     void hideEffects();
 
   private:
+    bool m_bordersEnabled = true;
+    bool m_fullscreenExterior = false;
     wlr_scene_tree* m_borderTree = nullptr;
     wlr_scene_border* m_border = nullptr;
     Config::Colors::Border m_borderColors = config().colors.border;
+    int m_fullscreenBorderWidth = config().appearance.borderWidth;
+    int m_fullscreenOuterWidth = config().appearance.outerBorderWidth;
     int m_borderWidth = config().appearance.frameWidths().inner;
     int m_outerBorderWidth = config().appearance.frameWidths().outer;
     int m_cornerRadius = config().appearance.cornerRadius;

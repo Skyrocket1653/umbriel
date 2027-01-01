@@ -482,3 +482,9 @@ UMBRIEL_TEST(captionStateCombinesLayoutMembershipAndPresentation) {
   CHECK_EQ(captionStateText({.floating = true, .minimized = true, .maximized = true}),
       "Floating / Maximized / Minimized");
 }
+
+UMBRIEL_TEST(captionScreencastIndicatorIsOptionalAndPrioritized) {
+  const umbriel::CaptionFields fields{std::string(200, 'a'), "App ID: minecraft", "State: Fullscreen", "Screencast: Active"};
+  CHECK(umbriel::captionSingleLine(fields).ends_with("Screencast: Active"));
+  CHECK_EQ(umbriel::captionSingleLine({"", "", "", "Screencast: Active"}), "Screencast: Active");
+}
