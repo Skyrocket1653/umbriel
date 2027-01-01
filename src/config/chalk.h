@@ -79,7 +79,7 @@ namespace umbriel {
   struct ScreenBorderState {
     BorderStyle style = BorderStyle::Off;
     int width = 4;
-    ChalkColor color{0.878F, 0.333F, 0.380F, 1.0F};
+    ChalkColor color{189.0F / 255.0F, 168.0F / 255.0F, 107.0F / 255.0F, 1.0F};
     ChalkSettings chalk;
     ChalkSettings unfocusedChalk;
     bool operator==(const ScreenBorderState&) const = default;

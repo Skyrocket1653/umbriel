@@ -389,6 +389,12 @@ namespace umbriel {
       if (!m_server->outputFocused(*this)) {
         pattern.overlay(state.unfocusedChalk);
       }
+      if (!pattern.foreground) {
+        pattern.foreground = std::vector<ChalkColor>{
+            m_server->outputCaptured(m_output) && !m_server->outputFocused(*this)
+                ? config().colors.border.castChalkUnfocused : state.color
+        };
+      }
       changed = m_chalkBorder->configure(std::move(pattern), chalk);
     }
     float color[4];
@@ -1928,7 +1934,7 @@ namespace umbriel {
     }
     const wlr_box box = layoutBox();
     const auto& color = config().colors.overview.workspaceBackground;
-    const bool shown = config().colors.overview.workspaceBackgroundExplicit && desktopEnabled()
+    const bool shown = desktopEnabled()
         && wlr_output_layout_get(m_server->outputLayout(), m_output) != nullptr
         && box.width > 0 && box.height > 0 && color[3] > 0.0F;
     wlr_scene_node_set_enabled(&m_workspaceBackground->node, shown);

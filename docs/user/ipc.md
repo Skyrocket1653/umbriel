@@ -225,25 +225,37 @@ The `theme` event mirrors `[colors]`, `[colors.border]`, `[colors.overview]`, an
 {
   "event": "theme",
   "data": {
-    "background": "#141419FF",
-    "text_primary": "#E8E8EAFF",
-    "text_muted": "#8A8A92FF",
-    "accent_primary": "#7AA3FFFF",
-    "accent_secondary": "#F5C96BFF",
-    "warning": "#F5C96BFF",
-    "error": "#FF6B6BFF",
-    "insert_hint": "#7FC8FF80",
-    "backdrop": "#000000FF",
+    "background": "#000000FF",
+    "text_primary": "#B5B5B5FF",
+    "text_muted": "#939393FF",
+    "accent_primary": "#B5B5B5FF",
+    "accent_secondary": "#939393FF",
+    "warning": "#BDA86BFF",
+    "error": "#C47A76FF",
+    "insert_hint": "#B5B5B580",
+    "backdrop": "#111111FF",
     "shadow": "#0000007F",
     "border": {
-      "focused": "#7AA3FFFF",
-      "unfocused": "#292933FF",
-      "outer": "#1A1A1FFF"
+      "focused": "#000000FF",
+      "unfocused": "#000000FF",
+      "outer": "#000000FF",
+      "chalk_focused": "#B5B5B5FF",
+      "chalk_unfocused": "#555555FF",
+      "floating_chalk_focused": "#AA92B5FF",
+      "floating_chalk_unfocused": "#66586EFF",
+      "cast_chalk_unfocused": "#807342FF"
     },
     "overview": {
-      "background_tint": "#10101430",
-      "workspace_background": "#00000044",
-      "badge": "#7AA3FFFF"
+      "background_tint": "#00000000",
+      "workspace_background": "#000000FF",
+      "badge": "#B5B5B5FF",
+      "caption_background": "#000000FF",
+      "caption_text": "#B5B5B5FF",
+      "caption_muted": "#939393FF",
+      "fullscreen_border": "#B5B5B5FF",
+      "fullscreen_border_unfocused": "#555555FF",
+      "maximized_edges_border": "#B5B5B5FF",
+      "maximized_edges_border_unfocused": "#555555FF"
     },
     "corner_radius": 10
   }
