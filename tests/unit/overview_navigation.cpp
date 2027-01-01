@@ -1,5 +1,6 @@
 #include "check.h"
 #include "input/gesture_physics.h"
+#include "overview/caption_layout.h"
 #include "overview/navigation.h"
 #include "overview/navigation_controls.h"
 
@@ -412,3 +413,56 @@ UMBRIEL_TEST(extraGroupsSupportReorderingAndHidingEveryAction) {
 }
 
 int main() { return RUN_TESTS(); }
+
+namespace {
+  struct CaptionTestSize { int logicalWidth; int logicalHeight; };
+
+  // Monospace fake measurement: one logical pixel per byte, 10px per line.
+  CaptionTestSize measureCaption(const std::string& text, int limit, bool ellipsize) {
+    if (ellipsize) {
+      return {std::min(static_cast<int>(text.size()), limit), 10};
+    }
+    int height = 0;
+    int width = 0;
+    size_t start = 0;
+    do {
+      const auto end = text.find('\n', start);
+      const int count = static_cast<int>((end == std::string::npos ? text.size() : end) - start);
+      width = std::max(width, std::min(count, limit));
+      height += 10 * std::max(1, (count + limit - 1) / limit);
+      if (end == std::string::npos) break;
+      start = end + 1;
+    } while (start <= text.size());
+    return {width, height};
+  }
+}
+
+UMBRIEL_TEST(captionUsesSingleLineWhenAllFieldsFit) {
+  const umbriel::CaptionFields fields{"Title: Minecraft", "App ID: minecraft", "State: Fullscreen"};
+  const auto layout = umbriel::chooseCaptionLayout(fields, true, 100, 30, measureCaption);
+  CHECK_EQ(layout.markup, umbriel::captionSingleLine(fields));
+  CHECK(layout.ellipsize);
+}
+
+UMBRIEL_TEST(captionUsesMultipleLinesWhenThereIsRoom) {
+  const umbriel::CaptionFields fields{"Title: Minecraft", "App ID: minecraft", "State: Fullscreen"};
+  const auto layout = umbriel::chooseCaptionLayout(fields, true, 25, 30, measureCaption);
+  CHECK_EQ(layout.markup, "Title: Minecraft\nApp ID: minecraft · State: Fullscreen");
+  CHECK(!layout.ellipsize);
+}
+
+UMBRIEL_TEST(captionPreservesStateWhenTitleIsTooLong) {
+  const umbriel::CaptionFields fields{std::string(200, 'a'), "App ID: minecraft", "State: Fullscreen"};
+  const auto layout = umbriel::chooseCaptionLayout(fields, true, 25, 10, measureCaption);
+  CHECK(layout.markup.starts_with("State: Fullscreen"));
+  CHECK(layout.ellipsize);
+  const auto noWrap = umbriel::chooseCaptionLayout(fields, false, 25, 100, measureCaption);
+  CHECK(noWrap.markup.starts_with("State: Fullscreen"));
+  CHECK(noWrap.ellipsize);
+}
+
+UMBRIEL_TEST(captionOmitsDisabledFieldsWithoutSeparators) {
+  const umbriel::CaptionFields fields{"", "", "State: Floating"};
+  CHECK_EQ(umbriel::captionSingleLine(fields), "State: Floating");
+  CHECK(umbriel::captionSingleLine({}).empty());
+}

@@ -1,5 +1,6 @@
 #include "overview/overview.h"
 
+#include "overview/caption_layout.h"
 #include "overview/preview_geometry.h"
 #include "overview/preview_frame_spacing.h"
 #include "overview/wallpaper_tiles.h"
@@ -70,8 +71,6 @@ namespace umbriel {
     constexpr int kBadgeMargin = 6;
     // Width of the ring around the active or hovered workspace-strip miniature.
     constexpr int kStripFrame = 3;
-    // A width no caption reaches, to measure one uncut. Pango widths are in 1/1024 pixel units in an int.
-    constexpr int kUncutCaptionWidth = 1 << 16;
 
     // Offset of an item of `itemExtent` along a card edge at `origin` with `extent`: just far enough to clear
     // `clipStart`, the start of the usable area, never past the card's opposite inset, where a card scrolled out of
@@ -435,7 +434,7 @@ namespace umbriel {
   }
 
   double Overview::workspaceBandPadding(const PreviewMetrics& metrics) {
-    if (!config().overview.fullscreenFocusBorder) {
+    if (!config().overview.fullscreenFocusBorder && !config().overview.maximizedEdgesFocusBorder) {
       return 0.0;
     }
     return overviewBandPadding(
@@ -554,7 +553,9 @@ namespace umbriel {
     const double progress = std::clamp(m_progress, 0.0, 1.0);
     // Keep real fullscreen square during the opening/closing endpoints. The mirror can round
     // independently without a client configure; the exterior frame mode never masks its rectangular content.
-    const bool edgePreview = view->currentFullscreen() && !m_spread;
+    const bool fullscreen = view->currentFullscreen();
+    const bool edgePreview = !m_spread && (fullscreen ? config().overview.fullscreenFocusBorder
+        : view->maximizedToEdges() && config().overview.maximizedEdgesFocusBorder);
     const int edgeRadius = edgePreview ? static_cast<int>(std::lround(scaledRadius * progress)) : 0;
     const int minimumRing = std::max(1, scaledWidth(rule.borderWidth.value_or(appearance.borderWidth)));
     const int availableRing = std::max(0, static_cast<int>(std::floor(workspaceBandPadding(metrics))));
@@ -563,8 +564,7 @@ namespace umbriel {
         : edgeRadius;
     const int desiredRingWidth = preserveContent ? minimumSquareFrameWidth(ringRadius, minimumRing) : minimumRing;
     const int focusRingWidth = std::min(availableRing, desiredRingWidth);
-    const bool edgeRing = edgePreview && focusRingWidth > 0
-        && (cardIsFocused(card, liveTarget) || (preserveContent && ringRadius > 0));
+    const bool edgeRing = edgePreview && focusRingWidth > 0;
     const int outerRadius = decorated ? scaledRadius : edgeRadius;
     const FrameWidths widths = preserveContent
         ? cornerFrameWidths(
@@ -757,15 +757,13 @@ namespace umbriel {
     if (card.fullscreenFocusBorder != nullptr) {
       auto* ring = card.fullscreenFocusBorder;
       wlr_scene_node_set_enabled(&ring->node, edgeRing);
-      updatePreviewBorderPattern(
-          card, *view, *ring, card.fullscreenFocusChalk, edgeRing && style == BorderStyle::Chalk && !inset,
-          presentedOpacity * static_cast<float>(progress)
-      );
+      const auto& palette = config().colors.overview;
       if (edgeRing) {
-        const auto color = tint(
-            cardIsFocused(card, liveTarget) ? config().colors.accentPrimary : cardBorderColor(card, liveTarget),
-            presentedOpacity * progress
-        );
+        const bool focused = cardIsFocused(card, liveTarget);
+        const auto color = tint(fullscreen
+            ? (focused ? palette.fullscreenBorder : palette.fullscreenBorderUnfocused)
+            : (focused ? palette.maximizedEdgesBorder : palette.maximizedEdgesBorderUnfocused),
+            presentedOpacity * progress);
         applyBorderGeometry(
             ring, makeBorderRing(contentW, contentH, ringRadius, focusRingWidth, 0, 0, clip), focusRingWidth, 0
         );
@@ -949,6 +947,11 @@ namespace umbriel {
     }
     auto settings = config().appearance.border.chalk;
     settings.overlay(view.resolvedRules().borderChalk);
+    if (!settings.foreground) {
+      settings.foreground = config().colors.defaultChalkForeground(
+          view.floating(), view.m_borderFocusedState, m_server->viewCaptured(view), view.currentFullscreen()
+      );
+    }
     const bool changed = pattern->configure(std::move(settings), chalk);
     if (created && view.m_chalkBorder) {
       pattern->inheritPhase(*view.m_chalkBorder);
@@ -1127,31 +1130,74 @@ namespace umbriel {
       wlr_scene_buffer_set_opacity(controls.closeIcon, alpha);
     }
 
-    // Title pill along the bottom edge.
-    const int maxWidth = width - 4 * kBadgeMargin;
-    bool captionOn = config().overview.titles && maxWidth > 0;
-    const char* title = card.view->title();
-    const std::string text = title != nullptr ? title : "Window";
+    // Caption over the bottom of the card. Fit all fields on one line when possible;
+    // otherwise wrap, provided there is room above the caption.
+    const auto& settings = config().overview;
+    const int padX = settings.captionPadding;
+    const int padY = (padX + 1) / 2;
+    const int maxWidth = width - 2 * kBadgeMargin - 2 * padX;
+    const int maxHeight = std::min(height - (closeShown ? closeSize : 0) - 3 * kBadgeMargin - 2 * padY,
+        std::max(24, height / 3) - 2 * padY);
+    bool captionOn = settings.titles && maxWidth > 0 && maxHeight > 0;
     if (captionOn) {
-      std::string markup =
-          std::format("<span foreground='{}'>{}</span>", rgbaHex(colors.textPrimary), escapeMarkup(text));
-      const std::string& font = config().appearance.titleBar.font;
-      const bool sameText = controls.caption != nullptr
-          && markup == controls.captionMarkup
-          && font == controls.captionFont
-          && scale == controls.captionScale;
-      const bool sameCut = maxWidth == controls.captionMaxWidth
-          || (controls.captionUncutWidth <= maxWidth && controls.captionUncutWidth <= controls.captionMaxWidth);
-      if (!sameText || !sameCut) {
+      const auto* view = card.view;
+      const char* title = view->title();
+      const char* appId = view->appId();
+      const auto& palette = colors.overview;
+      const auto primary = palette.captionText.value_or(colors.textPrimary);
+      const auto secondary = palette.captionMuted.value_or(colors.textMuted);
+      // A bold title, quiet labels, and a distinct state value. Escape all client-supplied strings.
+      const auto styled = [](std::string_view text, const std::array<float, 4>& color, bool bold = false) {
+        return std::format("<span foreground='{}' weight='{}'>{}</span>", rgbaHex(color),
+            bold ? "semibold" : "normal", escapeMarkup(text));
+      };
+      const auto label = [&](std::string_view name) {
+        return settings.captionShowLabels ? styled(name, secondary) + " " : std::string{};
+      };
+      CaptionFields fields;
+      if (settings.captionShowTitle) {
+        fields.title = label("Title:") + styled(title && *title ? title : "Window", primary, true);
+      }
+      if (settings.captionShowAppId && appId && *appId) {
+        fields.appId = label("App ID:") + styled(appId, primary);
+      }
+      if (settings.captionShowState) {
+        bool tabbed = false;
+        if (!view->floating() && view->workspace() != nullptr) {
+          const auto& layout = view->workspace()->layout();
+          const int column = layout.columnOf(view);
+          if (column >= 0 && static_cast<size_t>(column) < layout.columns().size()) {
+            tabbed = tabGroupOf(layout.columns()[static_cast<size_t>(column)], view) != nullptr;
+          }
+        }
+        const std::string_view state = view->minimized() ? "Minimized"
+            : view->currentFullscreen() ? "Fullscreen"
+            : view->maximizedToEdges() ? "Maximized to edges"
+            : view->currentMaximized() ? "Maximized" : view->floating() ? "Floating" : tabbed ? "Tabbed" : "Tiled";
+        fields.state = label("State:") + styled(state, primary, true);
+      }
+      std::string markup = captionSingleLine(fields);
+      captionOn = !markup.empty();
+      const std::string& font = settings.captionFont.empty() ? config().appearance.titleBar.font : settings.captionFont;
+      const bool unchanged = controls.caption != nullptr && controls.captionMarkup == markup
+          && controls.captionFont == font && controls.captionScale == scale
+          && controls.captionMaxWidth == maxWidth && controls.captionMaxHeight == maxHeight
+          && controls.captionWrap == settings.captionWrap;
+      if (captionOn && !unchanged) {
         TextBufferParams params{
-            .markup = std::move(markup),
-            .font = font,
-            .maxWidth = maxWidth,
-            .padding = 0,
-            .scale = scale,
-            .ellipsize = true,
-            .bgA = 0.0,
+            .markup = {}, .font = font, .maxWidth = maxWidth, .padding = 0,
+            .scale = scale, .ellipsize = true, .bgA = 0.0,
         };
+        const auto layout = chooseCaptionLayout(fields, settings.captionWrap, maxWidth, maxHeight,
+            [&](const std::string& text, int limit, bool ellipsize) {
+              params.markup = text;
+              params.maxWidth = limit;
+              params.ellipsize = ellipsize;
+              return measureTextBuffer(params);
+            });
+        params.markup = layout.markup;
+        params.maxWidth = maxWidth;
+        params.ellipsize = layout.ellipsize;
         TextBufferResult rendered = renderTextBuffer(params);
         if (rendered.buffer != nullptr) {
           if (controls.caption == nullptr) {
@@ -1166,27 +1212,40 @@ namespace umbriel {
           if (controls.caption != nullptr) {
             wlr_scene_buffer_set_dest_size(controls.caption, rendered.logicalWidth, rendered.logicalHeight);
           }
-          if (!sameText) {
-            params.maxWidth = kUncutCaptionWidth;
-            controls.captionUncutWidth = measureTextBuffer(params).logicalWidth;
-          }
-          controls.captionMarkup = std::move(params.markup);
+          controls.captionMarkup = std::move(markup);
           controls.captionFont = font;
           controls.captionMaxWidth = maxWidth;
+          controls.captionMaxHeight = maxHeight;
           controls.captionScale = scale;
+          controls.captionWrap = settings.captionWrap;
+        } else {
+          captionOn = false;
         }
       }
     }
     captionOn = captionOn && controls.caption != nullptr;
-    const int pillW = captionOn ? controls.caption->dst_width + 2 * kBadgeMargin : 0;
-    const int pillH = captionOn ? controls.caption->dst_height + kBadgeMargin : 0;
+    const int pillW = captionOn ? controls.caption->dst_width + 2 * padX : 0;
+    const int pillH = captionOn ? controls.caption->dst_height + 2 * padY : 0;
     // Leave the top row to the badge and close button.
-    captionOn = captionOn && height >= pillH + (closeShown ? closeSize : 0) + 3 * kBadgeMargin;
+    captionOn = captionOn && controls.caption->dst_height <= maxHeight
+        && height >= pillH + (closeShown ? closeSize : 0) + 3 * kBadgeMargin;
     if (controls.caption != nullptr) {
       wlr_scene_node_set_enabled(&controls.caption->node, captionOn);
     }
     if (controls.captionBackground != nullptr) {
       wlr_scene_node_set_enabled(&controls.captionBackground->node, captionOn);
+    }
+    const bool blurEnabled = captionOn && settings.captionBlur && settings.captionBlurStrength > 0.0
+        && config().appearance.blur.enabled;
+    if (blurEnabled && controls.captionBlur == nullptr) {
+      controls.captionBlur = wlr_scene_blur_create(controls.tree, 1, 1);
+      if (controls.captionBlur != nullptr) {
+        wlr_scene_node_lower_to_bottom(&controls.captionBlur->node);
+        wlr_scene_blur_set_should_only_blur_bottom_layer(controls.captionBlur, false);
+      }
+    }
+    if (controls.captionBlur != nullptr) {
+      wlr_scene_node_set_enabled(&controls.captionBlur->node, blurEnabled);
     }
     if (!captionOn) {
       return;
@@ -1196,11 +1255,20 @@ namespace umbriel {
     if (controls.captionBackground != nullptr) {
       wlr_scene_rect_set_size(controls.captionBackground, pillW, pillH);
       wlr_scene_node_set_position(&controls.captionBackground->node, pillX, pillY);
-      const std::array<float, 4> background = tint(colors.background, alpha);
+      const std::array<float, 4> background = tint(
+          colors.overview.captionBackground.value_or(colors.background), alpha * settings.captionOpacity
+      );
       wlr_scene_rect_set_color(controls.captionBackground, background.data());
       wlr_scene_rect_set_corner_radius(controls.captionBackground, std::min(radius, pillH / 2));
     }
-    wlr_scene_node_set_position(&controls.caption->node, pillX + kBadgeMargin, pillY + kBadgeMargin / 2);
+    if (blurEnabled && controls.captionBlur != nullptr) {
+      wlr_scene_node_set_position(&controls.captionBlur->node, pillX, pillY);
+      wlr_scene_blur_set_size(controls.captionBlur, pillW, pillH);
+      wlr_scene_blur_set_corner_radius(controls.captionBlur, std::min(radius, pillH / 2));
+      wlr_scene_blur_set_alpha(controls.captionBlur, alpha);
+      wlr_scene_blur_set_strength(controls.captionBlur, static_cast<float>(settings.captionBlurStrength));
+    }
+    wlr_scene_node_set_position(&controls.caption->node, pillX + padX, pillY + padY);
     wlr_scene_buffer_set_opacity(controls.caption, alpha);
   }
 
@@ -2067,7 +2135,7 @@ namespace umbriel {
         background.fill, full, radius,
         tint(
             config().colors.overview.workspaceBackground,
-            presented != nullptr && config().colors.overview.workspaceBackgroundExplicit ? 1.0 : m_progress
+            presented != nullptr ? 1.0 : m_progress
         )
     );
     if (background.fill != nullptr) {
@@ -2618,7 +2686,6 @@ namespace umbriel {
     }
     card->border = nullptr;
     card->fullscreenFocusBorder = nullptr;
-    card->fullscreenFocusChalk.reset();
     card->chalkBorder.reset();
     m_server->scheduleSuspensionSync();
   }

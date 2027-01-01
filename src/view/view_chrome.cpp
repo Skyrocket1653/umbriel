@@ -595,6 +595,11 @@ namespace umbriel {
         && (inset ? showInset && m_insetBorder != nullptr : outer != nullptr && decorated());
     auto settings = config().appearance.border.chalk;
     settings.overlay(rule.borderChalk);
+    if (!settings.foreground) {
+      settings.foreground = config().colors.defaultChalkForeground(
+          floating(), m_borderFocusedState, m_server->viewCaptured(*this), currentFullscreen()
+      );
+    }
     bool changed = false;
     if (chalk || m_chalkBorder) {
       if (!m_chalkBorder) {

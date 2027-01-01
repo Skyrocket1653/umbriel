@@ -1775,28 +1775,86 @@ UMBRIEL_TEST(colorsSectionOwnsEveryColor) {
   CHECK_EQ(colors.overview.badge[3], 120.0F / 255.0F);
 }
 
-UMBRIEL_TEST(explicitWorkspaceBackgroundAlsoSetsDesktopBase) {
+UMBRIEL_TEST(workspaceBackgroundDefaultsToOpaqueBlackIndependentlyOfBackdrop) {
   const TempConfig file;
   ConfigStore& store = umbriel::configStore();
   store.setRootPath(file.path(), true);
 
   file.write("[colors]\nbackdrop = \"#111111FF\"\n");
   CHECK(store.reload().success);
-  CHECK(!store.config().colors.overview.workspaceBackgroundExplicit);
-
-  file.write("[colors.overview]\nworkspace_background = \"#000000FF\"\n");
-  CHECK(store.reload().success);
-  CHECK(store.config().colors.overview.workspaceBackgroundExplicit);
+  CHECK_EQ(store.config().colors.overview.workspaceBackground[0], 0.0F);
   CHECK_EQ(store.config().colors.overview.workspaceBackground[3], 1.0F);
 
-  // The explicitly specified default preview color is still a desktop color override.
   file.write("[colors.overview]\nworkspace_background = \"#00000044\"\n");
   CHECK(store.reload().success);
-  CHECK(store.config().colors.overview.workspaceBackgroundExplicit);
+  CHECK_EQ(store.config().colors.overview.workspaceBackground[3], 68.0F / 255.0F);
 
   file.write("[colors]\nbackdrop = \"#111111FF\"\n");
   CHECK(store.reload().success);
-  CHECK(!store.config().colors.overview.workspaceBackgroundExplicit);
+  CHECK_EQ(store.config().colors.overview.workspaceBackground[3], 1.0F);
+}
+
+UMBRIEL_TEST(defaultChalkPalettePreservesFloatingAndRecordingDistinction) {
+  const umbriel::Config defaults;
+  const auto& c = defaults.colors;
+  CHECK(c.defaultChalkForeground(false, true, false, false) == std::vector<umbriel::ChalkColor>{c.border.chalkFocused});
+  CHECK(c.defaultChalkForeground(true, true, false, false) == std::vector<umbriel::ChalkColor>{c.border.floatingChalkFocused});
+  const auto cast = c.defaultChalkForeground(true, false, true, false);
+  CHECK_EQ(cast.size(), 6U);
+  CHECK(cast[0] == c.border.floatingChalkUnfocused);
+  CHECK(cast[1] == c.border.castChalkUnfocused);
+  CHECK(c.defaultChalkForeground(false, true, true, true) == std::vector<umbriel::ChalkColor>{c.warning});
+}
+
+UMBRIEL_TEST(overviewPresentationSettingsLoadAndReset) {
+  const TempConfig file;
+  ConfigStore& store = umbriel::configStore();
+  store.setRootPath(file.path(), true);
+  file.write(R"(
+[overview]
+close_buttons = true
+caption_show_title = false
+caption_show_app_id = false
+caption_show_state = false
+caption_show_labels = false
+caption_font = "sans 12"
+caption_padding = 10
+caption_wrap = false
+caption_blur = false
+caption_blur_strength = 0.5
+caption_opacity = 0.5
+fullscreen_focus_border = false
+maximized_edges_focus_border = false
+[colors.overview]
+caption_background = "#101010FF"
+caption_text = "#B5B5B5FF"
+caption_muted = "#939393FF"
+fullscreen_border = "#112233FF"
+fullscreen_border_unfocused = "#223344FF"
+maximized_edges_border = "#445566FF"
+maximized_edges_border_unfocused = "#556677FF"
+)");
+  CHECK(store.reload().success);
+  const auto& o = store.config().overview;
+  CHECK(o.closeButtons && !o.captionShowTitle && !o.captionShowAppId && !o.captionShowState);
+  CHECK(!o.captionWrap && !o.captionBlur && !o.captionShowLabels);
+  CHECK_EQ(o.captionFont, "sans 12");
+  CHECK_EQ(o.captionPadding, 10);
+  CHECK_EQ(o.captionBlurStrength, 0.5);
+  CHECK_EQ(o.captionOpacity, 0.5);
+  CHECK(!o.fullscreenFocusBorder && !o.maximizedEdgesFocusBorder);
+  const auto& c = store.config().colors.overview;
+  CHECK(c.captionBackground.has_value() && c.captionText.has_value() && c.captionMuted.has_value());
+  CHECK_EQ(c.fullscreenBorder[0], 17.0F / 255.0F);
+  CHECK_EQ(c.fullscreenBorderUnfocused[0], 34.0F / 255.0F);
+  CHECK_EQ(c.maximizedEdgesBorder[0], 68.0F / 255.0F);
+  CHECK_EQ(c.maximizedEdgesBorderUnfocused[0], 85.0F / 255.0F);
+  file.write("[overview]\n");
+  CHECK(store.reload().success);
+  CHECK(!store.config().overview.closeButtons);
+  CHECK(store.config().overview.captionWrap && store.config().overview.captionBlur);
+  CHECK(store.config().overview.captionShowLabels && store.config().overview.captionFont.empty());
+  CHECK(!store.config().colors.overview.captionBackground.has_value());
 }
 
 // Per-window border colors override the global [colors.border] defaults and are read from window rules.
