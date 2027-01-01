@@ -461,8 +461,8 @@ namespace umbriel {
     uint32_t mouseButton = 0; // evdev BTN_* code, 0 = not a single mouse bind
     MouseChordMask mouseChord = 0;
     MouseChordStages mouseChordStages{};
-    MouseChordMask bufferedMouseButtons = 0;
-    int chordBufferMs = 0;
+    MouseChordMask mouseChordTriggers = 0; // buttons that can open the detection window
+    int chordWindowMs = 0; // 0 retains held-button matching without buffering
     bool repeat = true;
     bool allowWhenLocked = false;
     bool allowWhenInhibited = false;

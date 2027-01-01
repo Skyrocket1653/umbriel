@@ -170,15 +170,15 @@ UMBRIEL_TEST(explicitMouseChordSelectsBufferedButtons) {
   using umbriel::mouseChordBit;
   const auto bind = chord("[MouseLeft]+[MouseRight]+{MouseMiddle}");
   CHECK_EQ(bind.mouseChord, mouseChordBit(BTN_LEFT) | mouseChordBit(BTN_RIGHT) | mouseChordBit(BTN_MIDDLE));
-  CHECK_EQ(bind.bufferedMouseButtons, mouseChordBit(BTN_MIDDLE));
-  CHECK_EQ(bind.chordBufferMs, 5);
+  CHECK_EQ(bind.mouseChordTriggers, mouseChordBit(BTN_MIDDLE));
+  CHECK_EQ(bind.chordWindowMs, 5);
   CHECK(!bind.repeat);
   CHECK_EQ(bind.mouseButton, uint32_t{0});
   const auto both = chord("{MouseBack}+{MouseForward}");
-  CHECK_EQ(both.mouseChord, both.bufferedMouseButtons);
+  CHECK_EQ(both.mouseChord, both.mouseChordTriggers);
   const auto unbuffered = chord("[MouseLeft]+MouseRight");
-  CHECK_EQ(unbuffered.chordBufferMs, 0);
-  CHECK_EQ(unbuffered.bufferedMouseButtons, uint32_t{0});
+  CHECK_EQ(unbuffered.chordWindowMs, 0);
+  CHECK_EQ(unbuffered.mouseChordTriggers, uint32_t{0});
   const auto modified = chord("[Mod]+[Ctrl]+[MouseLeft]+{MouseRight}");
   CHECK(modified.useMod);
   CHECK_EQ(modified.modifiers, uint32_t{WLR_MODIFIER_CTRL});
@@ -189,10 +189,10 @@ UMBRIEL_TEST(explicitMouseChordSelectsBufferedButtons) {
 UMBRIEL_TEST(rejectsAmbiguousOrMalformedExplicitChords) {
   Keybind bind;
   for (const auto* invalid : {
-      "MouseLeft+MouseRight", "[MouseLeft]+MouseRight+MouseMiddle", "[MouseLeft]+{MouseLeft}",
+      "MouseLeft+MouseRight", "[MouseLeft]+{MouseLeft}",
       "[MouseLeft+MouseRight]", "{MouseLeft+MouseRight}", "[Mod+Ctrl]+q",
       "[Mod]+[Mod]+q", "[MouseLeft]+q", "{Mod}+q", "{q}+{w}", "[MouseLeft]", "{MouseMiddle}",
-      "[MouseLeft]+[MouseRight", "[MouseLeft]+{MouseRight]", "MouseLeft+MouseRight+{MouseMiddle}",
+      "[MouseLeft]+[MouseRight", "[MouseLeft]+{MouseRight]",
   }) {
     CHECK(!parseChord(invalid, bind));
   }
@@ -206,10 +206,13 @@ UMBRIEL_TEST(parsesOrderedMouseChordStages) {
   const auto bind = chord("{MouseMiddle}>[MouseLeft]+[MouseRight]");
   CHECK_EQ(bind.mouseChord, left | right | middle);
   CHECK_EQ(bind.mouseChordStages, (umbriel::MouseChordStages{middle, left | right}));
-  CHECK_EQ(bind.bufferedMouseButtons, middle);
-  CHECK_EQ(bind.chordBufferMs, 5);
+  CHECK_EQ(bind.mouseChordTriggers, middle);
+  CHECK_EQ(bind.chordWindowMs, 5);
   CHECK_EQ(bind, chord("{MouseMiddle}>[MouseRight]+[MouseLeft]"));
-  CHECK(!(bind == chord("[MouseLeft]+[MouseRight]>{MouseMiddle}")));
+  CHECK_EQ(bind, chord("{MouseMiddle}>MouseLeft+MouseRight"));
+  CHECK_EQ(bind, chord("{MouseMiddle}>MouseRight+MouseLeft"));
+  CHECK(!(bind == chord("{MouseMiddle}>MouseLeft>MouseRight")));
+  CHECK_EQ(chord("MouseLeft+MouseRight+{MouseMiddle}").mouseChord, left | right | middle);
   CHECK_EQ(chord("[MouseLeft]+[MouseRight]+{MouseMiddle}").mouseChordStages, (umbriel::MouseChordStages{}));
   const auto modified = chord("[Mod]+[Ctrl]+{MouseMiddle}>[MouseLeft]>[MouseRight]");
   CHECK(modified.useMod);
@@ -225,7 +228,7 @@ UMBRIEL_TEST(rejectsMalformedOrderedChords) {
       ">{MouseMiddle}+[MouseLeft]", "{MouseMiddle}>", "{MouseMiddle}>>[MouseLeft]",
       "{MouseMiddle}+>[MouseLeft]", "{MouseMiddle}>+[MouseLeft]",
       "{MouseMiddle}>[MouseMiddle]", "[Mod]>{MouseMiddle}+[MouseLeft]",
-      "{MouseMiddle}>[Mod]+[MouseLeft]", "{MouseMiddle}>q", "MouseLeft>MouseRight",
+      "{MouseMiddle}>[Mod]+[MouseLeft]", "{MouseMiddle}>q", "MouseLeft>MouseRight", "[MouseLeft]+[MouseRight]>{MouseMiddle}",
       "[Mod]>q", "{MouseMiddle}>[[MouseLeft]]",
       "{MouseMiddle}>[MouseLeft]>[MouseRight]>[MouseBack]>[MouseForward]>[MouseLeft]",
   }) {

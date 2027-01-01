@@ -34,6 +34,7 @@ namespace umbriel {
       bool allowWhenInhibited = false;
       int cooldownMs = 0;
       std::optional<int> chordBufferMs;
+      std::optional<int> chordWindowMs;
       std::string submap;
     };
 
@@ -57,6 +58,7 @@ namespace umbriel {
           registry::boolean("allow_when_locked", &K::allowWhenLocked),
           registry::boolean("allow_when_inhibited", &K::allowWhenInhibited),
           registry::integer("cooldown_ms", 0, 3600000, &K::cooldownMs),
+          registry::integer("chord_window_ms", 0, 1000, &K::chordWindowMs),
           registry::integer("chord_buffer_ms", 0, 1000, &K::chordBufferMs),
           registry::text("submap", &K::submap),
       };
@@ -121,14 +123,18 @@ namespace umbriel {
           warnAt(key.source(), "ignoring keybind '{}' (bad chord)", chord);
           continue;
         }
-        if (options.chordBufferMs) {
+        if (options.chordWindowMs && options.chordBufferMs) {
+          warnAt(key.source(), "ignoring keybind '{}' (specify only chord_window_ms or chord_buffer_ms)", chord);
+          continue;
+        }
+        if (const auto duration = options.chordWindowMs ? options.chordWindowMs : options.chordBufferMs) {
           if (binding.mouseChord == 0) {
-            warnAt(key.source(), "ignoring keybind '{}' (chord_buffer_ms requires an explicit mouse chord)", chord);
+            warnAt(key.source(), "ignoring keybind '{}' (chord_window_ms/chord_buffer_ms requires an explicit mouse chord)", chord);
             continue;
           }
-          binding.chordBufferMs = *options.chordBufferMs;
-          if (binding.bufferedMouseButtons == 0) {
-            binding.bufferedMouseButtons = binding.mouseChord;
+          binding.chordWindowMs = *duration;
+          if (binding.mouseChordTriggers == 0) {
+            binding.mouseChordTriggers = binding.mouseChordStages[0] != 0 ? binding.mouseChordStages[0] : binding.mouseChord;
           }
         }
         if (binding.mouseChord != 0 && options.release) {
