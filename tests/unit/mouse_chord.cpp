@@ -67,7 +67,7 @@ UMBRIEL_TEST(fourButtonChordSupportsAllPressOrdersAndTwoBuffers) {
   CHECK_EQ(permutations, 24);
 }
 
-UMBRIEL_TEST(expiredBufferedPressStillParticipatesAndReceivesRelease) {
+UMBRIEL_TEST(zeroWindowHeldChordCanUseForwardedPresses) {
   MouseChordState state;
   state.press(middle);
   state.defer(middle);
@@ -232,7 +232,7 @@ UMBRIEL_TEST(earlyButtonsMustBeReleasedAndPressedAgain) {
   CHECK(state.matches(chord, right, stages));
 }
 
-UMBRIEL_TEST(orderedChordsIgnoreUnrelatedButtonsAndBufferTimeout) {
+UMBRIEL_TEST(zeroWindowOrderedChordsIgnoreUnrelatedButtons) {
   constexpr MouseChordStages stages{middle, left | right};
   MouseChordState state;
   state.press(middle);
@@ -251,6 +251,150 @@ UMBRIEL_TEST(orderedChordsIgnoreUnrelatedButtonsAndBufferTimeout) {
   state.press(right);
   state.press(middle);
   CHECK(!state.matches(chord, middle, stages));
+}
+
+namespace {
+  constexpr auto forward = mouseChordBit(BTN_EXTRA);
+  constexpr auto strictChord = middle | right | forward;
+  constexpr MouseChordStages strictStages{middle, right | forward};
+  bool prefix(const MouseChordState& state, MouseChordMask starter, MouseChordMask latest, uint32_t elapsed,
+              int duration = 5) {
+    return state.windowPrefix(strictChord, strictStages, middle, starter, latest, elapsed, duration);
+  }
+}
+
+UMBRIEL_TEST(strictWindowConsumesEveryPressAndRelease) {
+  for (const auto first : {right, forward}) {
+    const auto last = (right | forward) ^ first;
+    MouseChordState state;
+    state.press(middle);
+    CHECK(prefix(state, middle, middle, 0));
+    state.defer(middle);
+    state.press(first);
+    CHECK(prefix(state, middle, first, 2));
+    state.defer(first);
+    state.press(last);
+    CHECK(prefix(state, middle, last, 4));
+    CHECK(state.matches(strictChord, last, strictStages));
+    state.complete(strictChord, last);
+    CHECK_EQ(state.pending, MouseChordMask{0});
+    for (const auto bit : {middle, first, last}) {
+      CHECK_EQ(state.release(bit), MouseChordState::Release::Consume);
+    }
+    CHECK(state.idle());
+  }
+}
+
+UMBRIEL_TEST(strictWindowRejectsEveryPressAtOrAfterDeadline) {
+  for (const uint32_t elapsed : {5u, 6u, 50u}) {
+    MouseChordState state;
+    state.press(middle);
+    state.defer(middle);
+    state.press(right);
+    CHECK(prefix(state, middle, right, 2));
+    state.defer(right);
+    state.press(forward);
+    CHECK(!prefix(state, middle, forward, elapsed));
+    CHECK(prefix(state, middle, forward, elapsed, 100));
+    // The original shorter window cannot be extended by a subsequent press.
+    state.forward(middle);
+    state.forward(right);
+    CHECK(!prefix(state, middle, forward, 1));
+    for (const auto bit : {middle, right, forward}) {
+      CHECK_EQ(state.release(bit), MouseChordState::Release::Forward);
+    }
+    CHECK(state.idle());
+  }
+}
+
+UMBRIEL_TEST(strictWindowNeverStartsOnOrdinaryButtonsOrUsesPreheldButtons) {
+  for (const auto early : {right, forward}) {
+    MouseChordState state;
+    state.press(early);
+    CHECK(!prefix(state, early, early, 0));
+    state.press(middle);
+    CHECK(!prefix(state, middle, middle, 0));
+    state.release(early);
+    state.press(early);
+    CHECK(!prefix(state, middle, early, 2));
+    state.release(middle);
+    state.release(early);
+    state.press(middle);
+    CHECK(prefix(state, middle, middle, 0));
+  }
+}
+
+UMBRIEL_TEST(strictWindowRejectsUnrelatedAndOutOfStageButtons) {
+  const auto back = mouseChordBit(BTN_SIDE);
+  MouseChordState state;
+  state.press(middle);
+  state.defer(middle);
+  state.press(back);
+  CHECK(!prefix(state, middle, back, 1));
+  state.release(back);
+  state.press(forward);
+  const MouseChordStages sequential{middle, right, forward};
+  CHECK(!state.windowPrefix(strictChord, sequential, middle, middle, forward, 2, 5));
+  CHECK(prefix(state, middle, forward, 2));
+}
+
+UMBRIEL_TEST(strictWindowRequiresFullEarlierStageAndAcceptsEitherTrigger) {
+  const auto back = mouseChordBit(BTN_SIDE);
+  const auto four = back | forward | left | right;
+  const MouseChordStages stages{back | forward, left | right};
+  for (const auto starter : {back, forward}) {
+    MouseChordState state;
+    state.press(starter);
+    CHECK(state.windowPrefix(four, stages, back | forward, starter, starter, 0, 5));
+    state.defer(starter);
+    state.press(right);
+    CHECK(!state.windowPrefix(four, stages, back | forward, starter, right, 1, 5));
+    state.release(right);
+    const auto second = (back | forward) ^ starter;
+    state.press(second);
+    CHECK(state.windowPrefix(four, stages, back | forward, starter, second, 2, 5));
+    state.defer(second);
+    state.press(right);
+    CHECK(state.windowPrefix(four, stages, back | forward, starter, right, 3, 5));
+  }
+}
+
+UMBRIEL_TEST(strictWindowReleaseFailureReplaysInOriginalPressOrder) {
+  MouseChordState state;
+  state.press(middle);
+  state.defer(middle);
+  state.press(forward);
+  state.defer(forward);
+  // A release forces all pending presses through the normal dispatch path.
+  std::array<MouseChordMask, 2> replay{};
+  size_t count = 0;
+  for (const auto bit : state.pressOrder) {
+    if ((state.pending & bit) != 0) {
+      replay[count++] = bit;
+      state.forward(bit);
+    }
+  }
+  CHECK_EQ(replay, (std::array<MouseChordMask, 2>{middle, forward}));
+  CHECK_EQ(state.release(forward), MouseChordState::Release::Forward);
+  state.press(right);
+  CHECK(!prefix(state, middle, right, 3));
+  CHECK_EQ(state.release(right), MouseChordState::Release::Forward);
+  CHECK_EQ(state.release(middle), MouseChordState::Release::Forward);
+  CHECK(state.idle());
+}
+
+UMBRIEL_TEST(windowUsesOriginalStartAndBothClocksIncludingWrap) {
+  MouseChordWindow window{.starter = middle, .started = 0xfffffffeU, .startedEvent = 100};
+  window.setDuration(5);
+  CHECK_EQ(window.deadline, uint32_t{3});
+  CHECK(!window.expired(2));
+  CHECK(window.expired(3));
+  CHECK_EQ(window.elapsed(1, 104), uint32_t{4});
+  CHECK_EQ(window.elapsed(1, 106), uint32_t{6});
+  CHECK_EQ(window.elapsed(5, 101), uint32_t{7});
+  window.setDuration(3);
+  CHECK_EQ(window.deadline, uint32_t{1});
+  CHECK(window.expired(1));
 }
 
 int main() { return RUN_TESTS(); }

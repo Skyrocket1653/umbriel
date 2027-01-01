@@ -38,6 +38,29 @@ namespace umbriel {
     return 0;
   }
 
+  // Wayland event timestamps wrap at 2^32 milliseconds.
+  constexpr bool mouseChordDeadlineReached(uint32_t now, uint32_t deadline) {
+    return static_cast<int32_t>(now - deadline) >= 0;
+  }
+
+  // Check both the compositor clock and event timestamps. A delayed batch
+  // of events must not make physically late presses appear simultaneous.
+  struct MouseChordWindow {
+    MouseChordMask starter = 0;
+    uint32_t started = 0;
+    uint32_t startedEvent = 0;
+    uint32_t deadline = 0;
+
+    uint32_t elapsed(uint32_t now, uint32_t eventTime) const {
+      const auto wall = now - started;
+      const auto input = eventTime - startedEvent;
+      return wall > input ? wall : input;
+    }
+
+    bool expired(uint32_t now) const { return mouseChordDeadlineReached(now, deadline); }
+    void setDuration(int duration) { deadline = started + static_cast<uint32_t>(duration); }
+  };
+
   // One physical pointer's chord state. Only presses not yet dispatched can be
   // consumed; forwarded presses must retain their normal release path.
   struct MouseChordState {
@@ -94,6 +117,40 @@ namespace umbriel {
       return seen == chord && remaining == 0;
     }
 
+    // A strict chord may only use presses still owned by this transaction.
+    // The starter must be an annotated trigger in the first stage; subsequent
+    // stages are checked against the live press order even for a partial chord.
+    bool windowPrefix(MouseChordMask chord, const MouseChordStages& stages, MouseChordMask triggers,
+                      MouseChordMask starter, MouseChordMask latest, uint32_t elapsed, int duration) const {
+      if (duration <= 0 || elapsed >= static_cast<uint32_t>(duration) || latched != 0
+          || (starter & triggers & (stages[0] != 0 ? stages[0] : chord)) == 0) {
+        return false;
+      }
+      const auto intercepted = pending | latest;
+      if ((starter & intercepted) == 0 || (intercepted & ~chord) != 0 || (held & chord) != intercepted) {
+        return false; // no already-forwarded member or unrelated pending input
+      }
+      if (stages[0] == 0) {
+        return true;
+      }
+      size_t stage = 0;
+      auto remaining = stages[0];
+      for (const auto bit : pressOrder) {
+        if ((bit & intercepted) == 0) {
+          continue;
+        }
+        if ((remaining & bit) == 0) {
+          return false;
+        }
+        remaining &= ~bit;
+        if (remaining == 0) {
+          ++stage;
+          remaining = stage < stages.size() ? stages[stage] : 0;
+        }
+      }
+      return true;
+    }
+
     void defer(MouseChordMask bit) { pending |= bit; }
     void forward(MouseChordMask bit) { pending &= ~bit; }
     void discard(MouseChordMask bit) {
@@ -144,10 +201,5 @@ namespace umbriel {
 
     bool idle() const { return (held | pending | consumed | latched) == 0; }
   };
-
-  // Wayland event timestamps wrap at 2^32 milliseconds.
-  constexpr bool mouseChordDeadlineReached(uint32_t now, uint32_t deadline) {
-    return static_cast<int32_t>(now - deadline) >= 0;
-  }
 
 } // namespace umbriel
