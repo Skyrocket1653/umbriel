@@ -364,6 +364,40 @@ namespace umbriel {
             }
         );
       };
+      const auto extraOrder = [](std::string_view key, size_t group) {
+        return registry::checked<N>(
+            key, registry::KeyDescription("string_array"),
+            [group](const toml::node& node, const std::string& path, N& target, registry::ReadContext&) {
+              if (const auto* entries = node.as_array()) {
+                std::vector<std::string_view> names;
+                bool valid = true;
+                for (const auto& entry : *entries) {
+                  if (const auto* value = entry.as_string()) {
+                    names.push_back(value->get());
+                  } else {
+                    valid = false;
+                    break;
+                  }
+                }
+                if (valid) {
+                  if (const auto order = parseExtraControlOrder(group, names)) {
+                    target.extraOrders[group] = *order;
+                    return true;
+                  }
+                }
+              }
+              warnAt(node.source(), "ignoring {} (expected unique controls belonging to this group)", path);
+              return false;
+            },
+            [group](const N& defaults) {
+              nlohmann::ordered_json names = nlohmann::ordered_json::array();
+              for (const auto id : defaults.extraOrders[group]) {
+                names.push_back(kExtraControlNames[id - 16]);
+              }
+              return names;
+            }
+        );
+      };
       static const registry::Fields<N> navigationControls{
           boolean("enabled", &N::enabled),
           registry::choice("anchor", &N::anchor, {
@@ -440,23 +474,29 @@ namespace umbriel {
           boolean("create_and_move", &N::createAndMove),
           registry::checked<N>(
               "group_order", registry::KeyDescription("string_array").withValues({
-                  "navigate_window", "move_window", "navigate_workspace", "reorder_workspace", "create_workspace", "create_and_move",
+                  "navigate_window", "move_window", "navigate_workspace", "reorder_workspace", "create_workspace",
+                  "create_and_move", "window_size", "window_layout", "window_close", "workspace_manage",
               }),
               [](const toml::node& node, const std::string& path, N& target, registry::ReadContext&) {
-                const auto* entries = node.as_array();
-                if (entries != nullptr && entries->size() == kControlGroupNames.size()) {
-                  std::array<std::string_view, 6> names{};
-                  for (size_t i = 0; i < names.size(); ++i) {
-                    if (const auto* value = (*entries)[i].as_string()) {
-                      names[i] = value->get();
+                if (const auto* entries = node.as_array()) {
+                  std::vector<std::string_view> names;
+                  bool valid = true;
+                  for (const auto& entry : *entries) {
+                    if (const auto* value = entry.as_string()) {
+                      names.push_back(value->get());
+                    } else {
+                      valid = false;
+                      break;
                     }
                   }
-                  if (const auto order = parseControlGroupOrder(names)) {
-                    target.groupOrder = *order;
-                    return true;
+                  if (valid) {
+                    if (const auto order = parseControlGroupOrder(names)) {
+                      target.groupOrder = *order;
+                      return true;
+                    }
                   }
                 }
-                warnAt(node.source(), "ignoring {} (expected each of the six control groups exactly once)", path);
+                warnAt(node.source(), "ignoring {} (expected unique known control groups)", path);
                 return false;
               },
               [](const N& defaults) {
@@ -467,6 +507,11 @@ namespace umbriel {
                 return names;
               }
           ),
+          extraOrder("window_size_order", 0),
+          extraOrder("window_layout_order", 1),
+          extraOrder("window_close_order", 2),
+          extraOrder("workspace_manage_order", 3),
+          boolean("confirm_kill", &N::confirmKill),
           real("opacity", 0.0, 1.0, &N::opacity),
           boolean("blur", &N::blur),
           real("blur_strength", 0.0, 1.0, &N::blurStrength),
