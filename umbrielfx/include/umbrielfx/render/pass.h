@@ -272,6 +272,9 @@ void fx_render_pass_add_rounded_rect(
 /**
  * Render a two-color rounded border.
  */
+void fx_render_pass_add_segmented_border(
+    struct fx_gles_render_pass* render_pass, const struct fx_render_border_options* options, int segments
+);
 void fx_render_pass_add_border(struct fx_gles_render_pass* render_pass, const struct fx_render_border_options* options);
 
 /**

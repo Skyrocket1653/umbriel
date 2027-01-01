@@ -2758,7 +2758,7 @@ void fx_render_pass_add_rounded_rect(
 
 static void render_border(
     struct fx_gles_render_pass* pass, const struct fx_render_border_options* options,
-    const struct fx_chalk_pattern* chalk
+    const struct fx_chalk_pattern* chalk, int segments
 ) {
   struct fx_renderer* renderer = pass->buffer->renderer;
   const struct wlr_render_color inner_color = pass_color(pass, &options->inner_color);
@@ -2791,6 +2791,7 @@ static void render_border(
   glUniform1f(shader.inner_width, options->inner_width);
   glUniform1f(shader.outer_width, options->outer_width);
 
+  glUniform1i(shader.border_segments, segments);
   glUniform1i(shader.chalk_enabled, chalk != NULL);
   if (chalk != NULL) {
     const struct fx_texture* palette = fx_get_texture(chalk->palette);
@@ -2835,7 +2836,13 @@ static void render_border(
 }
 
 void fx_render_pass_add_border(struct fx_gles_render_pass* pass, const struct fx_render_border_options* options) {
-  render_border(pass, options, NULL);
+  render_border(pass, options, NULL, 0);
+}
+
+void fx_render_pass_add_segmented_border(
+    struct fx_gles_render_pass* pass, const struct fx_render_border_options* options, int segments
+) {
+  render_border(pass, options, NULL, segments);
 }
 
 bool fx_render_pass_add_chalk_border(
@@ -2852,7 +2859,7 @@ bool fx_render_pass_add_chalk_border(
       || fx_get_texture(chalk->palette)->target != GL_TEXTURE_2D) {
     return false;
   }
-  render_border(pass, options, chalk);
+  render_border(pass, options, chalk, 0);
   return true;
 }
 

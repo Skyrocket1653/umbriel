@@ -252,13 +252,14 @@ namespace umbriel {
       wlr_box closeBox{};      // layout coordinates, for hit testing
       bool closeShown = false; // the button takes presses, even while a hover-only glyph is hidden
       wlr_scene_rect* captionBackground = nullptr;
+      wlr_scene_blur* captionBlur = nullptr;
       wlr_scene_buffer* caption = nullptr;
-      // What the caption was rendered from. Only a caption cut to its width depends on that width: one whose uncut
-      // width fits both the old and the new width renders the same.
+      // Cache the caption and its available dimensions, including the height needed for wrapping.
       std::string captionMarkup;
       std::string captionFont;
       int captionMaxWidth = 0;
-      int captionUncutWidth = 0;
+      int captionMaxHeight = 0;
+      bool captionWrap = true;
       double captionScale = 0;
     };
 
@@ -274,7 +275,7 @@ namespace umbriel {
       wlr_scene_rect* shade = nullptr;
       wlr_scene_border* border = nullptr;
       wlr_scene_border* fullscreenFocusBorder = nullptr;
-      std::unique_ptr<ChalkBorder> fullscreenFocusChalk;
+      int fullscreenSegments = 0;
       std::unique_ptr<ChalkBorder> chalkBorder;
       int borderPadding = 0; // effect padding the ring was last laid out with, scaled
       SurfaceBlur blur;

@@ -13,15 +13,15 @@ corner_radius = 14
 
 ```toml
 [colors]
-background = "#141419FF"
-text_primary = "#E8E8EAFF"
-text_muted = "#8A8A92FF"
-accent_primary = "#7AA3FFFF"
-accent_secondary = "#F5C96BFF"
-warning = "#F5C96BFF"
-error = "#FF6B6BFF"
-insert_hint = "#7FC8FF80"
-backdrop = "#000000FF"
+background = "#000000FF"
+text_primary = "#B5B5B5FF"
+text_muted = "#939393FF"
+accent_primary = "#B5B5B5FF"
+accent_secondary = "#939393FF"
+warning = "#BDA86BFF"
+error = "#C47A76FF"
+insert_hint = "#B5B5B580"
+backdrop = "#111111FF"
 shadow = "#0000007F"
 ```
 
@@ -44,27 +44,40 @@ Colors use `#RRGGBB` or `#RRGGBBAA`.
 
 ```toml
 [colors.border]
-focused = "#7AA3FFFF"
-unfocused = "#292933FF"
-outer = "#1A1A1FFF"
+focused = "#000000FF"
+unfocused = "#000000FF"
+outer = "#000000FF"
+chalk_focused = "#B5B5B5FF"
+chalk_unfocused = "#555555FF"
+floating_chalk_focused = "#AA92B5FF"
+floating_chalk_unfocused = "#66586EFF"
+cast_chalk_unfocused = "#807342FF"
 ```
 
-`focused` and `unfocused` color the inner border; `outer` colors the optional outer border. A [window rule](window-rules-appearance.md#borders-that-show-window-state) can override any of them for the windows it matches.
+`focused` and `unfocused` color the inner border; `outer` colors the optional outer border. A [window rule](window-rules-appearance.md#borders-that-show-window-state) can override any of them for the windows it matches. The chalk fallback palette uses gray for tiled windows and muted purple for floating windows. For recorded windows it alternates these colors with warning yellow (or `cast_chalk_unfocused` for inactive windows), in three pairs. Explicit chalk foreground lists override these defaults.
 
 ### Overview colors
 
 ```toml
 [colors.overview]
-background_tint = "#10101430"
-workspace_background = "#00000044"
-badge = "#7AA3FFFF"
+background_tint = "#00000000"
+workspace_background = "#000000FF"
+badge = "#B5B5B5FF"
+fullscreen_border = "#B5B5B5FF"
+fullscreen_border_unfocused = "#555555FF"
+fullscreen_border_background = "#00000000"
+maximized_edges_border = "#B5B5B5FF"
+maximized_edges_border_unfocused = "#555555FF"
 ```
 
 | Key                    | Description                                |
 | ---------------------- | ------------------------------------------ |
 | `background_tint`      | Tint over the desktop behind the overview. |
-| `workspace_background` | Base color of workspace bands; when configured explicitly, also the focused desktop base beneath wallpaper. |
+| `workspace_background` | Base color of workspace bands and focused desktop beneath wallpaper. |
 | `badge`                | Shortcut badge color.                      |
+| `fullscreen_border`, `fullscreen_border_unfocused` | Focused and unfocused fullscreen preview foreground. |
+| `fullscreen_border_background` | Gaps between fullscreen segments; transparent by default. |
+| `maximized_edges_border`, `maximized_edges_border_unfocused` | Focused and unfocused solid maximized-to-edges preview frames. |
 
 See [Workspace overview](workspaces-overview.md#settings-and-behavior) and [Spread overview](spread-overview.md) for overview behavior.
 

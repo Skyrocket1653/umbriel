@@ -115,19 +115,19 @@ radius = 3
 
 # Optional button palette. Glyph colors also apply when button backgrounds are off.
 # [colors.title_bar]
-# close = "#FF6B6BFF"
-# close_glyph = "#141419FF"
-# close_glyph_hover = "#141419FF"
-# maximize = "#7AA3FFFF"
-# maximize_glyph = "#141419FF"
-# maximize_glyph_hover = "#141419FF"
-# minimize = "#FFD166FF"
-# minimize_glyph = "#141419FF"
-# minimize_glyph_hover = "#141419FF"
+# close = "#C47A76FF"
+# close_glyph = "#000000FF"
+# close_glyph_hover = "#000000FF"
+# maximize = "#939393FF"
+# maximize_glyph = "#000000FF"
+# maximize_glyph_hover = "#000000FF"
+# minimize = "#818181FF"
+# minimize_glyph = "#000000FF"
+# minimize_glyph_hover = "#000000FF"
 
 # Choose the background color shown if the lock screen takes too long to appear.
 # [colors]
-# backdrop = "#000000FF"
+# backdrop = "#111111FF"
 
 # ==============================================================================
 # Effects
@@ -588,16 +588,24 @@ blur_optimized = false
 # Animation: https://docs.noctalia.dev/umbriel/animation/
 #
 # [overview]
-# titles = true # Window title along the bottom of each card.
-# close_buttons = true # Close button on each card.
+# titles = true # Caption along the bottom of each card.
+# caption_show_title = true
+# caption_show_app_id = true
+# caption_show_state = true
+# caption_wrap = true # Single line when it fits, wrap when the card has room.
+# caption_opacity = 0.75
+# caption_blur = true # Inherits appearance.blur.enabled.
+# close_buttons = false # The overview control grid already has a close button.
 # right_button_pan = true # Drag with the right button to navigate, like the middle button.
-# fullscreen_focus_border = true # Overview-only fullscreen focus ring and band padding.
+# fullscreen_focus_border = true # Overview-only segmented fullscreen ring.
+# fullscreen_border_segments = 8 # 0 = solid.
+# maximized_edges_focus_border = true # Overview-only solid maximized-to-edges ring.
 # [overview.navigation_controls]
 # enabled = true
 # anchor = "bottom_right"
 # layout = "grid" # "grid" (2x2) or "dpad"
 # grid_order = ["up", "right", "down", "left"] # Top-left, top-right, bottom-left, bottom-right.
-# opacity = 1.0
+# opacity = 0.80
 # blur = false
 # blur_strength = 1.0
 # button_size = 32

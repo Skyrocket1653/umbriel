@@ -24,6 +24,7 @@ uniform float inner_width;
 uniform float outer_width;
 uniform vec4 inner_color;
 
+uniform int border_segments;
 uniform bool chalk_enabled;
 uniform sampler2D chalk_masks;
 uniform sampler2D chalk_palette;
@@ -155,13 +156,22 @@ void main() {
   float inner_coverage = smoothstep(-inner_antialias, inner_antialias, inner_distance);
   float outer_coverage = 1.0 - smoothstep(-outer_antialias, outer_antialias, outer_distance);
 
-  if (chalk_enabled) {
+  if (chalk_enabled || border_segments > 0) {
     vec2 outer_size = clip_size + 2.0 * total_width;
     vec2 outer_pos = gl_FragCoord.xy - clip_position + total_width;
     vec4 radius =
         min(vec4(outer_radius_top_left, outer_radius_top_right, outer_radius_bottom_left, outer_radius_bottom_right),
             vec4(min(outer_size.x, outer_size.y) * 0.5));
     vec3 perimeter = chalk_perimeter(outer_pos, outer_size, radius, total_width, -outer_distance);
+    if (border_segments > 0) {
+      // Each repeat is one foreground segment and one gap; use antialiasing at their boundaries.
+      float phase = perimeter.x / max(perimeter.y, 1.0) * float(border_segments);
+      float distance = abs(fract(phase) - 0.5) - 0.25;
+      float aa = max(fwidth(phase) * 0.5, 0.0001);
+      vec4 color = mix(inner_color, v_color, 1.0 - smoothstep(-aa, aa, distance));
+      gl_FragColor = color * min(inner_coverage, outer_coverage);
+      return;
+    }
     vec2 cell = floor(vec2(mod(perimeter.x, perimeter.y), perimeter.z) / chalk_style.x);
     float progress = perimeter.x / perimeter.y;
     vec4 color = chalk_color(chalk_current, chalk_blend.y, cell, progress);

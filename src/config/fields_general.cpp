@@ -117,23 +117,21 @@ namespace umbriel {
           color("focused", &C::Border::focused),
           color("unfocused", &C::Border::unfocused),
           color("outer", &C::Border::outer),
+          color("chalk_focused", &C::Border::chalkFocused),
+          color("chalk_unfocused", &C::Border::chalkUnfocused),
+          color("floating_chalk_focused", &C::Border::floatingChalkFocused),
+          color("floating_chalk_unfocused", &C::Border::floatingChalkUnfocused),
+          color("cast_chalk_unfocused", &C::Border::castChalkUnfocused),
       };
       static const registry::Fields<C::Overview> overview{
           color("background_tint", &C::Overview::backgroundTint),
-          [] {
-            auto field = color("workspace_background", &C::Overview::workspaceBackground);
-            field.read = [](Section& section, C::Overview& target, registry::ReadContext&) {
-              std::optional<std::array<float, 4>> parsed;
-              section.color("workspace_background", parsed);
-              if (parsed) {
-                target.workspaceBackground = *parsed;
-                target.workspaceBackgroundExplicit = true;
-              }
-              return true;
-            };
-            return field;
-          }(),
+          color("workspace_background", &C::Overview::workspaceBackground),
           color("badge", &C::Overview::badge),
+          color("fullscreen_border", &C::Overview::fullscreenBorder),
+          color("fullscreen_border_unfocused", &C::Overview::fullscreenBorderUnfocused),
+          color("fullscreen_border_background", &C::Overview::fullscreenBorderBackground),
+          color("maximized_edges_border", &C::Overview::maximizedEdgesBorder),
+          color("maximized_edges_border_unfocused", &C::Overview::maximizedEdgesBorderUnfocused),
       };
       static const registry::Fields<C::TabBar> tabBar{
           color("background", &C::TabBar::background),
@@ -530,6 +528,14 @@ namespace umbriel {
           registry::table("spread", &O::spread, spread),
           registry::table("navigation_controls", &O::navigationControls, navigationControls),
           boolean("fullscreen_focus_border", &O::fullscreenFocusBorder),
+          boolean("maximized_edges_focus_border", &O::maximizedEdgesFocusBorder),
+          registry::integer("fullscreen_border_segments", 0, 64, &O::fullscreenBorderSegments),
+          boolean("caption_show_title", &O::captionShowTitle),
+          boolean("caption_show_app_id", &O::captionShowAppId),
+          boolean("caption_show_state", &O::captionShowState),
+          boolean("caption_wrap", &O::captionWrap),
+          boolean("caption_blur", &O::captionBlur),
+          real("caption_opacity", 0.0, 1.0, &O::captionOpacity),
           real("zoom", 0.1, 0.75, &O::zoom),
           real("scroll_factor_horizontal", 0.1, 10.0, &O::scrollFactorHorizontal),
           real("scroll_factor_vertical", 0.1, 10.0, &O::scrollFactorVertical),

@@ -237,6 +237,7 @@ bool link_border_program(struct border_shader* shader) {
   shader->outer_width = glGetUniformLocation(prog, "outer_width");
   shader->inner_color = glGetUniformLocation(prog, "inner_color");
 
+  shader->border_segments = glGetUniformLocation(prog, "border_segments");
   shader->chalk_enabled = glGetUniformLocation(prog, "chalk_enabled");
   shader->chalk_masks = glGetUniformLocation(prog, "chalk_masks");
   shader->chalk_palette = glGetUniformLocation(prog, "chalk_palette");

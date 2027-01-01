@@ -17,10 +17,18 @@ background_blur = true
 workspace_wallpaper = true
 shortcuts = true
 titles = true
-close_buttons = true
+close_buttons = false
+caption_show_title = true
+caption_show_app_id = true
+caption_show_state = true
+caption_wrap = true
+caption_opacity = 0.75
+caption_blur = true
 shortcut_keys = "1234567890"
 right_button_pan = false
 fullscreen_focus_border = true
+maximized_edges_focus_border = true
+fullscreen_border_segments = 8
 
 [overview.navigation_controls]
 enabled = true
@@ -32,7 +40,7 @@ management_enabled = true
 create_and_move = false
 group_order = ["navigate_window", "move_window", "window_size", "window_layout", "window_close", "navigate_workspace", "reorder_workspace", "create_workspace", "create_and_move", "workspace_manage"]
 window_size_order = ["cycle_width", "maximize", "fullscreen", "cycle_height", "maximize_to_edges"]
-window_layout_order = ["toggle_floating", "toggle_tabbed", "focus_floating"]
+window_layout_order = ["toggle_floating", "toggle_tabbed", "previous_tab", "next_tab", "focus_floating"]
 window_close_order = ["close", "force_kill"]
 workspace_manage_order = ["toggle_layout", "delete_workspace"]
 confirm_kill = true
@@ -61,14 +69,20 @@ margin = 16
 | `workspace_wallpaper`      | `true`         | Show each output's background inside its workspace previews. |
 | `shortcuts`                | `true`         | Show and accept keyboard shortcut badges.                    |
 | `titles`                   | `true`         | Show each window's title along the bottom of its card.       |
-| `close_buttons`            | `true`         | Show a close button on each card.                            |
+| `close_buttons`            | `false`         | Show a close button on each card.                            |
 | `shortcut_keys`            | `"1234567890"` | Preferred keys for shortcut badges.                          |
 | `right_button_pan`         | `false`        | Also navigate the overview with a right-button drag.         |
-| `fullscreen_focus_border`  | `true`         | Draw an accent focus ring around fullscreen previews and reserve workspace band padding for it. |
+| `fullscreen_focus_border`  | `true`         | Draw an overview-only segmented frame around fullscreen previews. |
+| `maximized_edges_focus_border` | `true` | Draw an overview-only solid frame around maximized-to-edges previews. |
+| `fullscreen_border_segments` | `8` | Number of foreground segments, each followed by a gap; 0 makes the frame solid. |
+| `caption_show_title`, `caption_show_app_id`, `caption_show_state` | `true` | Independently show the title, app ID and window state. |
+| `caption_wrap` | `true` | Wrap the title and metadata onto multiple lines when there is enough height; otherwise use one ellipsized line. |
+| `caption_opacity` | `0.75` | Opacity of the caption background, not its text. |
+| `caption_blur` | `true` | Blur behind captions using the global appearance blur, if enabled. |
 
-Background blur uses `[appearance.blur]`. Workspace previews cast a shadow according to `[appearance.shadow]`. An explicitly configured `colors.overview.workspace_background` is the shared base color of the focused desktop and its overview band. If the key is omitted, the normal desktop retains its original backdrop fallback. Wallpapers draw over that color, and output-sized wallpapers repeat across the overview band without changing their preview zoom. With background blur disabled, `colors.backdrop` appears between the bands instead of the real desktop wallpaper. Set `workspace_wallpaper = false` for solid-color overview bands, and use `colors.overview.background_tint = "#00000000"` for an untinted backdrop. Explicit background blur retains its wallpaper source.
+Background blur uses `[appearance.blur]`. Workspace previews cast a shadow according to `[appearance.shadow]`. `colors.overview.workspace_background` is the shared base color of the focused desktop and its overview band, opaque black by default. Wallpapers draw over that color, and output-sized wallpapers repeat across the overview band without changing their preview zoom. With background blur disabled, `colors.backdrop` appears between the bands instead of the real desktop wallpaper. Set `workspace_wallpaper = false` for solid-color overview bands, and use `colors.overview.background_tint = "#00000000"` for an untinted backdrop. Explicit background blur retains its wallpaper source.
 
-Every key except `zoom`, the two scroll factors, `right_button_pan`, `fullscreen_focus_border` and `navigation_controls` also applies to the [spread overview](spread-overview.md#settings), which has its own `[overview.spread]` table.
+Every key except `zoom`, the two scroll factors, `right_button_pan`, the three edge-preview settings and `navigation_controls` also applies to the [spread overview](spread-overview.md#settings), which has its own `[overview.spread]` table.
 
 ### Navigation controls
 
@@ -85,7 +99,7 @@ The controls form a two-row grid of groups, in this default order:
 | `navigate_window` | Up, right / down, left | Focus neighboring windows or workspaces. |
 | `move_window` | Up, right / down, left | Move the focused window vertically (or to an adjacent workspace); horizontally consume into or expel from a column. |
 | `window_size` | Cycle primary extent, maximize, fullscreen / cycle secondary extent, maximize to edges | Resize or toggle the focused window. |
-| `window_layout` | Toggle floating, toggle tabbed / focus opposite floating state | Change window or column layout and focus. |
+| `window_layout` | Toggle floating, toggle tabbed, previous/next tab, focus opposite floating state | Change window or column layout and focus. |
 | `window_close` | Close / force kill | Request a normal close or forcefully terminate the client. |
 | `navigate_workspace` | Up / down | Select the previous or next workspace directly. |
 | `reorder_workspace` | Up / down | Move the active workspace up or down. |
@@ -142,7 +156,7 @@ both axes. Mirrors preserve their aspect ratio without cropping or reconfiguring
 workspace band gain padding along the workspace axis using the scaled layout gap and
 effective global border width, capped at one quarter of the inter-workspace gap per side. Wallpaper retains its
 original preview scale and the extra padding is filled by the workspace background. Set
-`fullscreen_focus_border = false` for unextended bands (no exterior fullscreen-preview ring in border mode).
+both `fullscreen_focus_border = false` and `maximized_edges_focus_border = false` for unextended bands. Fullscreen ring gaps are transparent by default; see the overview color settings. Previous/next tab controls use `column-focus-tab-previous` and `column-focus-tab-next`, honoring the existing tab wrap setting. If you have overridden `window_layout_order`, include `previous_tab` and `next_tab` to show these buttons.
 
 ### Open and navigate
 

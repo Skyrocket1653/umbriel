@@ -64,19 +64,19 @@ Changes apply to open windows on reload.
 
 ```toml
 [colors.title_bar]
-background = "#292933FF"
-background_unfocused = "#1A1A1FFF"
-text = "#E8E8EAFF"
-text_unfocused = "#8A8A92FF"
-close = "#FF6B6BFF"
-close_glyph = "#141419FF"
-close_glyph_hover = "#141419FF"
-maximize = "#7AA3FFFF"
-maximize_glyph = "#141419FF"
-maximize_glyph_hover = "#141419FF"
-minimize = "#FFD166FF"
-minimize_glyph = "#141419FF"
-minimize_glyph_hover = "#141419FF"
+background = "#181818FF"
+background_unfocused = "#111111FF"
+text = "#B5B5B5FF"
+text_unfocused = "#939393FF"
+close = "#C47A76FF"
+close_glyph = "#000000FF"
+close_glyph_hover = "#000000FF"
+maximize = "#939393FF"
+maximize_glyph = "#000000FF"
+maximize_glyph_hover = "#000000FF"
+minimize = "#818181FF"
+minimize_glyph = "#000000FF"
+minimize_glyph_hover = "#000000FF"
 ```
 
 | Key                                                                 | Description                                      |

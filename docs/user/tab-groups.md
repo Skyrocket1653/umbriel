@@ -90,14 +90,14 @@ The bar is hidden while its window is fullscreen or maximized to the edges. Titl
 
 ```toml
 [colors.tab_bar]
-background = "#1A1A1FFF"
-text = "#8A8A92FF"
-active = "#7AA3FFFF"
-active_text = "#141419FF"
-active_unfocused = "#292933FF"
-active_unfocused_text = "#E8E8EAFF"
-urgent = "#FF6B6BFF"
-urgent_text = "#141419FF"
+background = "#555555FF"
+text = "#D0D0D0FF"
+active = "#B5B5B5FF"
+active_text = "#000000FF"
+active_unfocused = "#555555FF"
+active_unfocused_text = "#D0D0D0FF"
+urgent = "#BDA86BFF"
+urgent_text = "#000000FF"
 ```
 
 | Key                     | Description                                       |
