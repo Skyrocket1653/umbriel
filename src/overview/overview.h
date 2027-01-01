@@ -660,6 +660,8 @@ namespace umbriel {
     std::optional<NavigationControlHit> m_navigationControlPress;
     std::optional<NavigationControlHit> m_navigationControlHover;
     bool m_navigationControlCursor = false;
+    View* m_killConfirmView = nullptr;
+    uint32_t m_killConfirmTime = 0;
     Card* m_pressCard = nullptr;
     // The window whose close button the left button went down on; it closes if released over the same button.
     View* m_closePressView = nullptr;
