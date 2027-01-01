@@ -71,7 +71,6 @@ namespace umbriel {
   TextBufferResult renderTextBuffer(const TextBufferParams& params) {
     const double scale = std::max(1.0, params.scale);
     const auto measured = measureTextBuffer(params);
-    const int textW = measured.logicalWidth - params.padding * 2;
     const int logicalW = measured.logicalWidth;
     const int logicalH = measured.logicalHeight;
 
@@ -95,8 +94,8 @@ namespace umbriel {
     PangoLayout* layout = pango_cairo_create_layout(cr);
     PangoFontDescription* fontDesc = pango_font_description_from_string(params.font.c_str());
     pango_layout_set_font_description(layout, fontDesc);
-    // An ellipsized line keeps the measuring width: shaping it to its own measured width can round into a second cut.
-    pango_layout_set_width(layout, (params.ellipsize || params.fixedWidth ? params.maxWidth : textW) * PANGO_SCALE);
+    // Use the same width as measurement: reshaping to the measured ink width can introduce an extra wrap or cut.
+    pango_layout_set_width(layout, params.maxWidth * PANGO_SCALE);
     if (params.ellipsize) {
       pango_layout_set_ellipsize(layout, PANGO_ELLIPSIZE_END);
       pango_layout_set_single_paragraph_mode(layout, TRUE);
