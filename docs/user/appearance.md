@@ -79,8 +79,8 @@ maximized_edges_border_unfocused = "#555555FF"
 | `workspace_background` | Base color of workspace bands and focused desktop beneath wallpaper. |
 | `badge`                | Shortcut badge color.                      |
 | `caption_background`, `caption_text`, `caption_muted` | Optional caption-specific colors; inherit the main theme if omitted. |
-| `fullscreen_border`, `fullscreen_border_unfocused` | Focused and unfocused fullscreen preview frame. |
-| `maximized_edges_border`, `maximized_edges_border_unfocused` | Focused and unfocused solid maximized-to-edges preview frames. |
+| `fullscreen_border`, `fullscreen_border_unfocused` | Focused and unfocused solid fullscreen preview frame. |
+| `maximized_edges_border`, `maximized_edges_border_unfocused` | Focused and unfocused solid maximized-to-edges preview frames. Chalk frames use the normal window-rule palette, optionally overridden by `[overview.maximized_edges_border_chalk]`. |
 
 See [Workspace overview](workspaces-overview.md#settings-and-behavior) and [Spread overview](spread-overview.md) for overview behavior.
 

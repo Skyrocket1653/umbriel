@@ -25,13 +25,15 @@ caption_show_labels = true
 caption_font = ""
 caption_padding = 8
 caption_wrap = true
-caption_opacity = 0.75
+caption_opacity = 1.0
 caption_blur = true
 caption_blur_strength = 1.0
 shortcut_keys = "1234567890"
 right_button_pan = false
 fullscreen_focus_border = true
 maximized_edges_focus_border = true
+fullscreen_border_style = "solid"
+maximized_edges_border_style = "chalk"
 
 [overview.navigation_controls]
 enabled = true
@@ -43,7 +45,7 @@ management_enabled = true
 create_and_move = false
 group_order = ["navigate_window", "move_window", "window_size", "window_layout", "window_close", "navigate_workspace", "reorder_workspace", "create_workspace", "create_and_move", "workspace_manage"]
 window_size_order = ["cycle_width", "maximize", "fullscreen", "cycle_height", "maximize_to_edges"]
-window_layout_order = ["toggle_floating", "toggle_tabbed", "previous_tab", "next_tab", "focus_floating"]
+window_layout_order = ["toggle_floating", "next_tab", "toggle_tabbed", "focus_floating", "previous_tab"]
 window_close_order = ["close", "force_kill"]
 workspace_manage_order = ["toggle_layout", "delete_workspace"]
 confirm_kill = true
@@ -53,7 +55,7 @@ create_order = ["up", "down"]
 create_and_move_order = ["up", "down"]
 group_gap = 12
 section_gap = 20
-opacity = 0.80
+opacity = 1.0
 blur = false
 blur_strength = 1.0
 button_size = 32
@@ -75,14 +77,16 @@ margin = 16
 | `close_buttons`            | `false`         | Show a close button on each card.                            |
 | `shortcut_keys`            | `"1234567890"` | Preferred keys for shortcut badges.                          |
 | `right_button_pan`         | `false`        | Also navigate the overview with a right-button drag.         |
-| `fullscreen_focus_border`  | `true`         | Draw an overview-only solid frame around fullscreen previews. |
-| `maximized_edges_focus_border` | `true` | Draw an overview-only solid frame around maximized-to-edges previews. |
-| `caption_show_title`, `caption_show_app_id`, `caption_show_state` | `true` | Independently show the title, app ID and window state. |
+| `fullscreen_focus_border`  | `true`         | Draw an overview-only frame around fullscreen previews. |
+| `maximized_edges_focus_border` | `true` | Draw an overview-only frame around maximized-to-edges previews. |
+| `fullscreen_border_style` | `"solid"` | Fullscreen preview frame style: `solid`, `chalk` or `off`. |
+| `maximized_edges_border_style` | `"chalk"` | Maximized-to-edges preview frame style: `solid`, `chalk` or `off`. |
+| `caption_show_title`, `caption_show_app_id`, `caption_show_state` | `true` | Independently show the title, app ID and window state. Layout membership and presentation are combined, for example Tabbed / Maximized to edges. |
 | `caption_show_labels` | `true` | Show the Title, App ID and State labels. |
 | `caption_font` | `""` | Pango font description; empty inherits the title-bar font. |
 | `caption_padding` | `8` | Horizontal padding in logical pixels; vertical padding is half. |
 | `caption_wrap` | `true` | Wrap the title and metadata onto multiple lines when there is enough height; otherwise use one ellipsized line. |
-| `caption_opacity` | `0.75` | Opacity of the caption background, not its text. |
+| `caption_opacity` | `1.0` | Opacity of the caption background, not its text. |
 | `caption_blur` | `true` | Blur behind captions using the global appearance blur, if enabled. |
 | `caption_blur_strength` | `1.0` | Strength of the caption blur, from 0 to 1. |
 
@@ -143,7 +147,7 @@ relative to the output's usable area, clamped within it. `button_size`, `gap` (w
 `margin` are logical pixels. Both group and section spacing follow the configured group order. On outputs too narrow for the entire grid, the
 optional combined group is dropped first, then the additional management groups, then the original management groups; basic navigation remains wherever it fits.
 
-The controls use existing title-bar background and primary text colors, with configured error/warning accents for close/kill. The default opacity is 80%.
+The controls use existing title-bar background and primary text colors, with configured error/warning accents for close/kill. The default opacity is 100% (fully opaque once the overview animation settles).
 `opacity` sets the overall opacity of the buttons (0 to 1; zero also disables their input).
 Set `blur = true` to blur the content directly behind the rounded buttons independently of desktop/window
 blur; `blur_strength` (0 to 1) controls the strength. The blur uses the radius, passes and other tuning from
@@ -152,8 +156,11 @@ blur; `blur_strength` (0 to 1) controls the strength. The blur uses the radius, 
 Fullscreen cards can round while entering the workspace overview, returning to square
 on exit. They obey `appearance.corner_clip`. The `content` mode clips only the mirror, while `border`
 leaves the entire client rectangular and rounds an exterior ring. In border mode unfocused fullscreen previews also
-get their unfocused frame when space permits; the active one uses `colors.accent_primary` or the configured outside
-chalk pattern. Actual fullscreen geometry is unchanged. The configured minimum frame width is scaled with the zoom;
+get their unfocused frame when space permits. Solid frames use the corresponding colors from `[colors.overview]`.
+Chalk frames use the existing global and matching window-rule chalk settings, including floating and recording colors.
+To override those settings specifically for previews, use `[overview.fullscreen_border_chalk]` or
+`[overview.maximized_edges_border_chalk]` (the same keys as `[appearance.border.chalk]`).
+Actual fullscreen and maximized-to-edges geometry is unchanged. The configured minimum frame width is scaled with the zoom;
 if the inter-workspace gap is too small, the preview radius is reduced, and the ring width is capped by the available
 padding. The projected outer edges of a single-tile scrolling column determine its preview's extent along the
 strip, including fullscreen columns. The cross-axis frame may use workspace band padding, so it does not force
@@ -162,7 +169,7 @@ both axes. Mirrors preserve their aspect ratio without cropping or reconfiguring
 workspace band gain padding along the workspace axis using the scaled layout gap and
 effective global border width, capped at one quarter of the inter-workspace gap per side. Wallpaper retains its
 original preview scale and the extra padding is filled by the workspace background. Set
-both `fullscreen_focus_border = false` and `maximized_edges_focus_border = false` for unextended bands. Both rings are continuous; see the overview color settings. Previous/next tab controls use `column-focus-tab-previous` and `column-focus-tab-next`, honoring the existing tab wrap setting. If you have overridden `window_layout_order`, include `previous_tab` and `next_tab` to show these buttons.
+both `fullscreen_focus_border = false` and `maximized_edges_focus_border = false` for unextended bands. Neither ring uses a separate dashed or segmented outline. Previous/next tab controls are stacked in one column by default (next above previous), using `column-focus-tab-previous` and `column-focus-tab-next`, honoring the existing tab wrap setting. If you have overridden `window_layout_order`, include `previous_tab` and `next_tab` to show these buttons.
 
 ### Open and navigate
 

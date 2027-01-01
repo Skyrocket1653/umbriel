@@ -177,7 +177,7 @@ namespace umbriel {
   using ExtraControlOrders = std::array<std::vector<size_t>, 4>;
   inline const ExtraControlOrders kDefaultExtraControlOrders{{
       {CycleWidth, Maximize, Fullscreen, CycleHeight, MaximizeEdges},
-      {ToggleFloating, ToggleTabbed, PreviousTab, NextTab, FocusFloating},
+      {ToggleFloating, NextTab, ToggleTabbed, FocusFloating, PreviousTab},
       {CloseWindow, KillWindow},
       {ToggleWorkspaceLayout, DeleteWorkspace},
   }};

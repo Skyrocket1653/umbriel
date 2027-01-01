@@ -275,6 +275,7 @@ namespace umbriel {
       wlr_scene_rect* shade = nullptr;
       wlr_scene_border* border = nullptr;
       wlr_scene_border* fullscreenFocusBorder = nullptr;
+      std::unique_ptr<ChalkBorder> fullscreenFocusChalk;
       std::unique_ptr<ChalkBorder> chalkBorder;
       int borderPadding = 0; // effect padding the ring was last laid out with, scaled
       SurfaceBlur blur;
@@ -504,7 +505,7 @@ namespace umbriel {
     void layoutDialogBorder(CardSurface& entry, int rootX, int rootY, double sx, double sy, double zoom, float alpha);
     void updatePreviewBorderPattern(
         const Card& card, View& view, wlr_scene_border& border, std::unique_ptr<ChalkBorder>& pattern, bool chalk,
-        float opacity
+        float opacity, const ChalkSettings* overrides = nullptr
     );
     // The output a card is drawn on: the invoking output for a gathered spread, otherwise its owner.
     Output* cardOutput(const Card& card) const;

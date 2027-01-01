@@ -596,19 +596,23 @@ blur_optimized = false
 # caption_font = "" # Empty inherits appearance.title_bar.font.
 # caption_padding = 8
 # caption_wrap = true # Single line when it fits, wrap when the card has room.
-# caption_opacity = 0.75
+# caption_opacity = 1.0
 # caption_blur = true # Inherits appearance.blur.enabled.
 # caption_blur_strength = 1.0
 # close_buttons = false # The overview control grid already has a close button.
 # right_button_pan = true # Drag with the right button to navigate, like the middle button.
-# fullscreen_focus_border = true # Overview-only solid fullscreen ring.
-# maximized_edges_focus_border = true # Overview-only solid maximized-to-edges ring.
+# fullscreen_focus_border = true # Overview-only fullscreen ring.
+# maximized_edges_focus_border = true # Overview-only maximized-to-edges ring.
+# fullscreen_border_style = "solid"
+# maximized_edges_border_style = "chalk" # Uses the window rule chalk palette by default.
+# [overview.maximized_edges_border_chalk] # Optional preview-specific chalk overrides.
+# foreground = ["#B5B5B5FF"]
 # [overview.navigation_controls]
 # enabled = true
 # anchor = "bottom_right"
 # layout = "grid" # "grid" (2x2) or "dpad"
 # grid_order = ["up", "right", "down", "left"] # Top-left, top-right, bottom-left, bottom-right.
-# opacity = 0.80
+# opacity = 1.0
 # blur = false
 # blur_strength = 1.0
 # button_size = 32

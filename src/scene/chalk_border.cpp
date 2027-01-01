@@ -50,6 +50,11 @@ namespace umbriel {
       sets = std::max(sets, rule.borderChalk.patternSets.value_or(0));
       patterns = std::max(patterns, rule.borderChalk.patternsPerSet.value_or(0));
     }
+    // Overview-specific chalk overrides can combine with any matching window rule.
+    for (const auto* override : {&config.overview.fullscreenBorderChalk, &config.overview.maximizedEdgesBorderChalk}) {
+      sets = std::max(sets, override->patternSets.value_or(0));
+      patterns = std::max(patterns, override->patternsPerSet.value_or(0));
+    }
     int rows = sets * patterns / 2;
     const auto& screen = appearance.screen.innerBorder;
     for (const auto* state : {&screen.whenCasting, &screen.whenNotCasting}) {

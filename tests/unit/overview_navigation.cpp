@@ -361,6 +361,9 @@ UMBRIEL_TEST(expandedGridIsOrderedFitsUserOutputAndPreservesActionIds) {
   CHECK(b[8].x > b[CloseWindow].x);
   CHECK(b[ToggleWorkspaceLayout].x > b[14].x);
   CHECK_EQ(b[DeleteWorkspace].x + 64, 2544);
+  CHECK_EQ(b[NextTab].x, b[PreviousTab].x);
+  CHECK_EQ(b[NextTab].y + 74, b[PreviousTab].y);
+  CHECK_EQ(b[ToggleFloating].x, b[FocusFloating].x);
   CHECK_EQ(kManagementActionNames[PreviousTab - 4], std::string_view{"column-focus-tab-previous"});
   CHECK_EQ(kManagementActionNames[NextTab - 4], std::string_view{"column-focus-tab-next"});
   CHECK(parseExtraControlOrder(1, {"previous_tab", "next_tab"}).has_value());
@@ -465,4 +468,17 @@ UMBRIEL_TEST(captionOmitsDisabledFieldsWithoutSeparators) {
   const umbriel::CaptionFields fields{"", "", "State: Floating"};
   CHECK_EQ(umbriel::captionSingleLine(fields), "State: Floating");
   CHECK(umbriel::captionSingleLine({}).empty());
+}
+
+UMBRIEL_TEST(captionStateCombinesLayoutMembershipAndPresentation) {
+  using umbriel::captionStateText;
+  CHECK_EQ(captionStateText({}), "Tiled");
+  CHECK_EQ(captionStateText({.floating = true}), "Floating");
+  CHECK_EQ(captionStateText({.tabbed = true}), "Tabbed");
+  CHECK_EQ(captionStateText({.tabbed = true, .maximizedToEdges = true, .maximized = true}),
+      "Tabbed / Maximized to edges");
+  CHECK_EQ(captionStateText({.tabbed = true, .maximized = true}), "Tabbed / Maximized");
+  CHECK_EQ(captionStateText({.tabbed = true, .fullscreen = true, .maximized = true}), "Tabbed / Fullscreen");
+  CHECK_EQ(captionStateText({.floating = true, .minimized = true, .maximized = true}),
+      "Floating / Maximized / Minimized");
 }
