@@ -1,4 +1,5 @@
 #include "config/keybind_parse.h"
+#include "overview/navigation_controls.h"
 
 #include "check.h"
 
@@ -1646,6 +1647,20 @@ UMBRIEL_TEST(workspaceOutputTargetsReuseWorkspaceSelectors) {
     Keybind bind;
     CHECK(!parseAction(input, bind));
   }
+}
+
+UMBRIEL_TEST(overviewManagementActionsParseThroughNormalDispatcher) {
+  for (const auto name : umbriel::kManagementActionNames) {
+    Keybind bind;
+    CHECK(parseAction(name, bind));
+    CHECK(bind.action != KeybindAction::None);
+  }
+  Keybind kill;
+  CHECK(parseAction(umbriel::kManagementActionNames[umbriel::KillWindow - 4], kill));
+  CHECK_EQ(kill.action, KeybindAction::WindowKill);
+  Keybind close;
+  CHECK(parseAction(umbriel::kManagementActionNames[umbriel::CloseWindow - 4], close));
+  CHECK_EQ(close.action, KeybindAction::WindowClose);
 }
 
 int main() { return RUN_TESTS(); }
