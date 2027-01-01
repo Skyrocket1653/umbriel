@@ -4,6 +4,7 @@
 #include "overview/preview_geometry.h"
 #include "overview/preview_frame_spacing.h"
 #include "overview/wallpaper_tiles.h"
+#include "overview/window_action_glyphs.h"
 extern "C" {
 #include <umbrielfx/render/effect.h>
 #include <wlr/types/wlr_buffer.h>
@@ -1590,38 +1591,20 @@ namespace umbriel {
         line(0.24, 0, 0.11, -0.12); line(0.24, 0, 0.11, 0.12);
         break;
       case Maximize:
-        window();
-        break;
+        overview_glyphs::maximize(cr);
+        return;
       case MaximizeEdges:
+        overview_glyphs::maximizeEdges(cr);
+        return;
       case Fullscreen:
-        for (const double x : {-1.0, 1.0}) {
-          for (const double y : {-1.0, 1.0}) {
-            line(x * 0.32, y * 0.12, x * 0.32, y * 0.32);
-            line(x * 0.32, y * 0.32, x * 0.12, y * 0.32);
-          }
-        }
-        if (control == MaximizeEdges) {
-          cairo_rectangle(cr, -0.17, -0.14, 0.34, 0.28);
-          line(-0.17, -0.05, 0.17, -0.05);
-        }
-        break;
-      case ToggleFloating:
+        overview_glyphs::fullscreen(cr);
+        return;
       case FocusFloating:
-        cairo_rectangle(cr, -0.32, -0.28, 0.45, 0.38);
-        cairo_stroke(cr);
-        cairo_save(cr);
-        cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
-        cairo_rectangle(cr, -0.13, -0.12, 0.48, 0.43);
-        cairo_fill(cr);
-        cairo_restore(cr);
-        cairo_rectangle(cr, -0.10, -0.09, 0.42, 0.37);
-        line(-0.10, 0.02, 0.32, 0.02);
-        if (control == FocusFloating) {
-          line(0.02, 0.14, 0.20, 0.14);
-          line(0.20, 0.14, 0.13, 0.07);
-          line(0.20, 0.14, 0.13, 0.21);
-        }
-        break;
+        overview_glyphs::focusFloating(cr);
+        return;
+      case ToggleFloating:
+        overview_glyphs::toggleFloating(cr);
+        return;
       case ToggleTabbed:
         window();
         line(-0.10, -0.26, -0.10, -0.12);
@@ -1632,15 +1615,8 @@ namespace umbriel {
         line(-0.21, 0.21, 0.21, -0.21);
         break;
       case KillWindow:
-        // Lightning bolt distinguishes a forced termination from normal close.
-        cairo_move_to(cr, 0.04, -0.34);
-        cairo_line_to(cr, -0.24, 0.04);
-        cairo_line_to(cr, -0.02, 0.04);
-        cairo_line_to(cr, -0.08, 0.34);
-        cairo_line_to(cr, 0.25, -0.08);
-        cairo_line_to(cr, 0.03, -0.08);
-        cairo_close_path(cr);
-        break;
+        overview_glyphs::forceKill(cr);
+        return;
       case PreviousTab:
       case NextTab:
         window();
