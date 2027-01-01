@@ -23,7 +23,7 @@ namespace umbriel {
     using Clock = std::chrono::steady_clock;
 
     constexpr ChalkColor kDefaultBackground{0, 0, 0, 1};
-    constexpr ChalkColor kDefaultForeground{0.671F, 0.698F, 0.749F, 1.0F};
+    constexpr ChalkColor kDefaultForeground{181.0F / 255.0F, 181.0F / 255.0F, 181.0F / 255.0F, 1.0F};
 
     std::span<const ChalkColor> foreground(const ChalkSettings& settings) {
       return settings.foreground ? std::span<const ChalkColor>(*settings.foreground)

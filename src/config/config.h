@@ -927,68 +927,91 @@ namespace umbriel {
     // badge text.
     struct Colors {
       struct TitleBar {
-        std::array<float, 4> background{0.1607843F, 0.1607843F, 0.2F, 1.0F};
-        std::array<float, 4> backgroundUnfocused{0.1019608F, 0.1019608F, 0.1215686F, 1.0F};
-        std::array<float, 4> text{0.9098039F, 0.9098039F, 0.9176471F, 1.0F};
-        std::array<float, 4> textUnfocused{0.5411765F, 0.5411765F, 0.5725490F, 1.0F};
-        std::array<float, 4> close{1.0F, 0.4196078F, 0.4196078F, 1.0F};
-        std::array<float, 4> closeGlyph{0.0784314F, 0.0784314F, 0.0980392F, 1.0F};
-        std::array<float, 4> closeGlyphHover{0.0784314F, 0.0784314F, 0.0980392F, 1.0F};
-        std::array<float, 4> maximize{0.4784314F, 0.6392157F, 1.0F, 1.0F};
-        std::array<float, 4> maximizeGlyph{0.0784314F, 0.0784314F, 0.0980392F, 1.0F};
-        std::array<float, 4> maximizeGlyphHover{0.0784314F, 0.0784314F, 0.0980392F, 1.0F};
-        std::array<float, 4> minimize{1.0F, 0.8196078F, 0.4F, 1.0F};
-        std::array<float, 4> minimizeGlyph{0.0784314F, 0.0784314F, 0.0980392F, 1.0F};
-        std::array<float, 4> minimizeGlyphHover{0.0784314F, 0.0784314F, 0.0980392F, 1.0F};
+        std::array<float, 4> background{0.0941176F, 0.0941176F, 0.0941176F, 1.0000000F};
+        std::array<float, 4> backgroundUnfocused{0.0666667F, 0.0666667F, 0.0666667F, 1.0000000F};
+        std::array<float, 4> text{0.7098039F, 0.7098039F, 0.7098039F, 1.0000000F};
+        std::array<float, 4> textUnfocused{0.5764706F, 0.5764706F, 0.5764706F, 1.0000000F};
+        std::array<float, 4> close{0.7686275F, 0.4784314F, 0.4627451F, 1.0000000F};
+        std::array<float, 4> closeGlyph{0.0000000F, 0.0000000F, 0.0000000F, 1.0000000F};
+        std::array<float, 4> closeGlyphHover{0.0000000F, 0.0000000F, 0.0000000F, 1.0000000F};
+        std::array<float, 4> maximize{0.5764706F, 0.5764706F, 0.5764706F, 1.0000000F};
+        std::array<float, 4> maximizeGlyph{0.0000000F, 0.0000000F, 0.0000000F, 1.0000000F};
+        std::array<float, 4> maximizeGlyphHover{0.0000000F, 0.0000000F, 0.0000000F, 1.0000000F};
+        std::array<float, 4> minimize{0.5058824F, 0.5058824F, 0.5058824F, 1.0000000F};
+        std::array<float, 4> minimizeGlyph{0.0000000F, 0.0000000F, 0.0000000F, 1.0000000F};
+        std::array<float, 4> minimizeGlyphHover{0.0000000F, 0.0000000F, 0.0000000F, 1.0000000F};
         bool operator==(const TitleBar&) const = default;
       } titleBar;
-      std::array<float, 4> background{0.0784314F, 0.0784314F, 0.0980392F, 1.0F};
-      std::array<float, 4> textPrimary{0.9098039F, 0.9098039F, 0.9176471F, 1.0F};
-      std::array<float, 4> textMuted{0.5411765F, 0.5411765F, 0.5725490F, 1.0F};
-      std::array<float, 4> accentPrimary{0.4784314F, 0.6392157F, 1.0F, 1.0F};
-      std::array<float, 4> accentSecondary{0.9607843F, 0.7882353F, 0.4196078F, 1.0F};
-      std::array<float, 4> warning{0.9607843F, 0.7882353F, 0.4196078F, 1.0F};
-      std::array<float, 4> error{1.0F, 0.4196078F, 0.4196078F, 1.0F};
+      std::array<float, 4> background{0.0000000F, 0.0000000F, 0.0000000F, 1.0000000F};
+      std::array<float, 4> textPrimary{0.7098039F, 0.7098039F, 0.7098039F, 1.0000000F};
+      std::array<float, 4> textMuted{0.5764706F, 0.5764706F, 0.5764706F, 1.0000000F};
+      std::array<float, 4> accentPrimary{0.7098039F, 0.7098039F, 0.7098039F, 1.0000000F};
+      std::array<float, 4> accentSecondary{0.5764706F, 0.5764706F, 0.5764706F, 1.0000000F};
+      std::array<float, 4> warning{0.7411765F, 0.6588235F, 0.4196078F, 1.0000000F};
+      std::array<float, 4> error{0.7686275F, 0.4784314F, 0.4627451F, 1.0000000F};
       // Drop-target preview during a drag.
-      std::array<float, 4> insertHint{0.4980392F, 0.7843137F, 1.0F, 0.5019608F};
+      std::array<float, 4> insertHint{0.7098039F, 0.7098039F, 0.7098039F, 0.5019608F};
       // Fullscreen gaps and the lock screen.
-      std::array<float, 4> backdrop{0.0F, 0.0F, 0.0F, 1.0F};
+      std::array<float, 4> backdrop{0.0666667F, 0.0666667F, 0.0666667F, 1.0000000F};
       std::array<float, 4> shadow{0.0F, 0.0F, 0.0F, 0.4980392F};
 
       struct Border {
-        std::array<float, 4> focused{0.4784314F, 0.6392157F, 1.0F, 1.0F};
-        std::array<float, 4> unfocused{0.1607843F, 0.1607843F, 0.2F, 1.0F};
+        std::array<float, 4> focused{0.0000000F, 0.0000000F, 0.0000000F, 1.0000000F};
+        std::array<float, 4> unfocused{0.0000000F, 0.0000000F, 0.0000000F, 1.0000000F};
         // No focus variant.
-        std::array<float, 4> outer{0.1019608F, 0.1019608F, 0.1215686F, 1.0F};
+        std::array<float, 4> outer{0.0000000F, 0.0000000F, 0.0000000F, 1.0000000F};
+        // Fallback palette for chalk styles when no foreground list is supplied.
+        ChalkColor chalkFocused{181.0F / 255.0F, 181.0F / 255.0F, 181.0F / 255.0F, 1.0F};
+        ChalkColor chalkUnfocused{85.0F / 255.0F, 85.0F / 255.0F, 85.0F / 255.0F, 1.0F};
+        ChalkColor floatingChalkFocused{170.0F / 255.0F, 146.0F / 255.0F, 181.0F / 255.0F, 1.0F};
+        ChalkColor floatingChalkUnfocused{102.0F / 255.0F, 88.0F / 255.0F, 110.0F / 255.0F, 1.0F};
+        ChalkColor castChalkUnfocused{128.0F / 255.0F, 115.0F / 255.0F, 66.0F / 255.0F, 1.0F};
         bool operator==(const Border&) const = default;
       } border;
 
       struct Overview {
         // Composited over the desktop background while the overview is visible.
-        std::array<float, 4> backgroundTint{0.0627451F, 0.0627451F, 0.0784314F, 0.1882353F};
-        // Workspace band color. Explicitly configuring it also sets the real desktop base;
-        // the built-in translucent preview tint alone must not change an unconfigured desktop.
-        std::array<float, 4> workspaceBackground{0.0F, 0.0F, 0.0F, 0.2666667F};
-        bool workspaceBackgroundExplicit = false;
-        std::array<float, 4> badge{0.4784314F, 0.6392157F, 1.0F, 1.0F};
+        std::array<float, 4> backgroundTint{0.0000000F, 0.0000000F, 0.0000000F, 0.0000000F};
+        // Shared base of the desktop and workspace preview bands, independent of the backdrop.
+        std::array<float, 4> workspaceBackground{0.0000000F, 0.0000000F, 0.0000000F, 1.0000000F};
+        std::array<float, 4> badge{0.7098039F, 0.7098039F, 0.7098039F, 1.0000000F};
+        // Optional caption palette; omitted values inherit the main theme.
+        std::optional<std::array<float, 4>> captionBackground, captionText, captionMuted;
+        std::array<float, 4> fullscreenBorder{0.7098039F, 0.7098039F, 0.7098039F, 1.0000000F};
+        std::array<float, 4> fullscreenBorderUnfocused{0.3333333F, 0.3333333F, 0.3333333F, 1.0000000F};
+        std::array<float, 4> maximizedEdgesBorder{0.7098039F, 0.7098039F, 0.7098039F, 1.0000000F};
+        std::array<float, 4> maximizedEdgesBorderUnfocused{0.3333333F, 0.3333333F, 0.3333333F, 1.0000000F};
         bool operator==(const Overview&) const = default;
       } overview;
 
       struct TabBar {
         // Every tab that is neither shown nor urgent.
-        std::array<float, 4> background{0.1019608F, 0.1019608F, 0.1215686F, 1.0F};
-        std::array<float, 4> text{0.5411765F, 0.5411765F, 0.5725490F, 1.0F};
+        std::array<float, 4> background{0.3333333F, 0.3333333F, 0.3333333F, 1.0000000F};
+        std::array<float, 4> text{0.8156863F, 0.8156863F, 0.8156863F, 1.0000000F};
         // The shown tab of the focused column.
-        std::array<float, 4> active{0.4784314F, 0.6392157F, 1.0F, 1.0F};
-        std::array<float, 4> activeText{0.0784314F, 0.0784314F, 0.0980392F, 1.0F};
+        std::array<float, 4> active{0.7098039F, 0.7098039F, 0.7098039F, 1.0000000F};
+        std::array<float, 4> activeText{0.0000000F, 0.0000000F, 0.0000000F, 1.0000000F};
         // The shown tab of any other column.
-        std::array<float, 4> activeUnfocused{0.1607843F, 0.1607843F, 0.2F, 1.0F};
-        std::array<float, 4> activeUnfocusedText{0.9098039F, 0.9098039F, 0.9176471F, 1.0F};
+        std::array<float, 4> activeUnfocused{0.3333333F, 0.3333333F, 0.3333333F, 1.0000000F};
+        std::array<float, 4> activeUnfocusedText{0.8156863F, 0.8156863F, 0.8156863F, 1.0000000F};
         // A hidden tab whose window asks for attention.
-        std::array<float, 4> urgent{1.0F, 0.4196078F, 0.4196078F, 1.0F};
-        std::array<float, 4> urgentText{0.0784314F, 0.0784314F, 0.0980392F, 1.0F};
+        std::array<float, 4> urgent{0.7411765F, 0.6588235F, 0.4196078F, 1.0000000F};
+        std::array<float, 4> urgentText{0.0000000F, 0.0000000F, 0.0000000F, 1.0000000F};
         bool operator==(const TabBar&) const = default;
       } tabBar;
+
+      std::vector<ChalkColor> defaultChalkForeground(bool floating, bool focused, bool captured, bool fullscreen) const {
+        const auto color = floating ? (focused ? border.floatingChalkFocused : border.floatingChalkUnfocused)
+                                    : (focused ? border.chalkFocused : border.chalkUnfocused);
+        if (!captured) {
+          return {color};
+        }
+        const auto cast = focused ? warning : border.castChalkUnfocused;
+        if (fullscreen) {
+          return {cast};
+        }
+        return {color, cast, color, cast, color, cast};
+      }
 
       bool operator==(const Colors&) const = default;
     } colors;
@@ -1295,7 +1318,17 @@ namespace umbriel {
       // Window title on every overview card.
       bool titles = true;
       // Close button on every overview card.
-      bool closeButtons = true;
+      bool closeButtons = false;
+      bool captionShowTitle = true;
+      bool captionShowAppId = true;
+      bool captionShowState = true;
+      bool captionShowLabels = true;
+      std::string captionFont; // Empty inherits the title-bar font.
+      int captionPadding = 8;
+      bool captionWrap = true;
+      bool captionBlur = true;
+      double captionBlurStrength = 1.0;
+      double captionOpacity = 0.75;
       // Favorite badge keys in preference order, one ASCII character each.
       std::string shortcutKeys = "1234567890";
       // Enable right-button drag navigation in the overview.
@@ -1326,6 +1359,7 @@ namespace umbriel {
       } navigationControls;
       // Preserve a focus ring around fullscreen previews without changing the live fullscreen geometry.
       bool fullscreenFocusBorder = true;
+      bool maximizedEdgesFocusBorder = true;
       struct Spread {
         bool allWorkspaces = true;
         bool allOutputs = true;
