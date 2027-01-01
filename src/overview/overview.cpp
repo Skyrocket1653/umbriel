@@ -434,7 +434,9 @@ namespace umbriel {
   }
 
   double Overview::workspaceBandPadding(const PreviewMetrics& metrics) {
-    if (!config().overview.fullscreenFocusBorder && !config().overview.maximizedEdgesFocusBorder) {
+    const auto& settings = config().overview;
+    if ((!settings.fullscreenFocusBorder || settings.fullscreenBorderStyle == BorderStyle::Off)
+        && (!settings.maximizedEdgesFocusBorder || settings.maximizedEdgesBorderStyle == BorderStyle::Off)) {
       return 0.0;
     }
     return overviewBandPadding(
@@ -554,8 +556,11 @@ namespace umbriel {
     // Keep real fullscreen square during the opening/closing endpoints. The mirror can round
     // independently without a client configure; the exterior frame mode never masks its rectangular content.
     const bool fullscreen = view->currentFullscreen();
-    const bool edgePreview = !m_spread && (fullscreen ? config().overview.fullscreenFocusBorder
-        : view->maximizedToEdges() && config().overview.maximizedEdgesFocusBorder);
+    const auto& overviewSettings = config().overview;
+    const auto edgeStyle = fullscreen ? overviewSettings.fullscreenBorderStyle : overviewSettings.maximizedEdgesBorderStyle;
+    const bool edgePreview = !m_spread && edgeStyle != BorderStyle::Off
+        && (fullscreen ? overviewSettings.fullscreenFocusBorder
+                       : view->maximizedToEdges() && overviewSettings.maximizedEdgesFocusBorder);
     const int edgeRadius = edgePreview ? static_cast<int>(std::lround(scaledRadius * progress)) : 0;
     const int minimumRing = std::max(1, scaledWidth(rule.borderWidth.value_or(appearance.borderWidth)));
     const int availableRing = std::max(0, static_cast<int>(std::floor(workspaceBandPadding(metrics))));
@@ -757,6 +762,14 @@ namespace umbriel {
     if (card.fullscreenFocusBorder != nullptr) {
       auto* ring = card.fullscreenFocusBorder;
       wlr_scene_node_set_enabled(&ring->node, edgeRing);
+      // The exterior preview ring has its own pattern lifetime, independent of any
+      // live inset screencast border drawn on the same window.
+      const auto& edgeChalk = fullscreen ? overviewSettings.fullscreenBorderChalk
+                                        : overviewSettings.maximizedEdgesBorderChalk;
+      updatePreviewBorderPattern(
+          card, *view, *ring, card.fullscreenFocusChalk, edgeRing && edgeStyle == BorderStyle::Chalk,
+          presentedOpacity * static_cast<float>(progress), &edgeChalk
+      );
       const auto& palette = config().colors.overview;
       if (edgeRing) {
         const bool focused = cardIsFocused(card, liveTarget);
@@ -925,7 +938,7 @@ namespace umbriel {
 
   void Overview::updatePreviewBorderPattern(
       const Card& card, View& view, wlr_scene_border& border, std::unique_ptr<ChalkBorder>& pattern, bool chalk,
-      float opacity
+      float opacity, const ChalkSettings* overrides
   ) {
     if (!chalk && !pattern) {
       return;
@@ -947,6 +960,9 @@ namespace umbriel {
     }
     auto settings = config().appearance.border.chalk;
     settings.overlay(view.resolvedRules().borderChalk);
+    if (overrides != nullptr) {
+      settings.overlay(*overrides);
+    }
     if (!settings.foreground) {
       settings.foreground = config().colors.defaultChalkForeground(
           view.floating(), view.m_borderFocusedState, m_server->viewCaptured(view), view.currentFullscreen()
@@ -1162,18 +1178,16 @@ namespace umbriel {
         fields.appId = label("App ID:") + styled(appId, primary);
       }
       if (settings.captionShowState) {
-        bool tabbed = false;
-        if (!view->floating() && view->workspace() != nullptr) {
-          const auto& layout = view->workspace()->layout();
-          const int column = layout.columnOf(view);
-          if (column >= 0 && static_cast<size_t>(column) < layout.columns().size()) {
-            tabbed = tabGroupOf(layout.columns()[static_cast<size_t>(column)], view) != nullptr;
-          }
-        }
-        const std::string_view state = view->minimized() ? "Minimized"
-            : view->currentFullscreen() ? "Fullscreen"
-            : view->maximizedToEdges() ? "Maximized to edges"
-            : view->currentMaximized() ? "Maximized" : view->floating() ? "Floating" : tabbed ? "Tabbed" : "Tiled";
+        const bool tabbed = !view->floating() && view->workspace() != nullptr
+            && view->workspace()->inTabGroup(view);
+        const auto state = captionStateText({
+            .floating = view->floating(),
+            .tabbed = tabbed,
+            .minimized = view->minimized(),
+            .fullscreen = view->currentFullscreen(),
+            .maximizedToEdges = view->maximizedToEdges(),
+            .maximized = view->currentMaximized(),
+        });
         fields.state = label("State:") + styled(state, primary, true);
       }
       std::string markup = captionSingleLine(fields);
@@ -1710,7 +1724,7 @@ namespace umbriel {
       const auto& glyphColor = killArmed ? colors.warning
           : i == CloseWindow || i == KillWindow ? colors.error : colors.textPrimary;
       auto base = mixColor(colors.titleBar.background, glyphColor, pressed ? 0.32F : hovered ? 0.22F : 0.10F);
-      base[3] = 0.95F;
+      base[3] = 1.0F;
       const auto fill = tint(base, alpha);
       if (button.background == nullptr) {
         button.background = wlr_scene_rect_create(state.navigationControls, button.box.width, button.box.height, fill.data());
@@ -2686,6 +2700,7 @@ namespace umbriel {
     }
     card->border = nullptr;
     card->fullscreenFocusBorder = nullptr;
+    card->fullscreenFocusChalk.reset();
     card->chalkBorder.reset();
     m_server->scheduleSuspensionSync();
   }

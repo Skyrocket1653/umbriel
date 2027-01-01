@@ -1604,7 +1604,7 @@ UMBRIEL_TEST(overviewNavigationControlsLoad) {
   CHECK(store.config().overview.navigationControls.enabled);
   CHECK_EQ(store.config().overview.navigationControls.layout, umbriel::NavigationLayout::Grid);
   CHECK_EQ(store.config().overview.navigationControls.gridOrder, umbriel::kDefaultNavigationGridOrder);
-  CHECK_EQ(store.config().overview.navigationControls.opacity, 0.80);
+  CHECK_EQ(store.config().overview.navigationControls.opacity, 1.0);
   CHECK(store.config().overview.navigationControls.confirmKill);
   CHECK_EQ(store.config().overview.navigationControls.extraOrders, umbriel::kDefaultExtraControlOrders);
   CHECK(!store.config().overview.navigationControls.blur);
@@ -1825,6 +1825,11 @@ caption_blur_strength = 0.5
 caption_opacity = 0.5
 fullscreen_focus_border = false
 maximized_edges_focus_border = false
+fullscreen_border_style = "chalk"
+maximized_edges_border_style = "solid"
+[overview.maximized_edges_border_chalk]
+foreground = ["#AA92B5FF"]
+pattern_sets = 6
 [colors.overview]
 caption_background = "#101010FF"
 caption_text = "#B5B5B5FF"
@@ -1843,6 +1848,10 @@ maximized_edges_border_unfocused = "#556677FF"
   CHECK_EQ(o.captionBlurStrength, 0.5);
   CHECK_EQ(o.captionOpacity, 0.5);
   CHECK(!o.fullscreenFocusBorder && !o.maximizedEdgesFocusBorder);
+  CHECK_EQ(o.fullscreenBorderStyle, umbriel::BorderStyle::Chalk);
+  CHECK_EQ(o.maximizedEdgesBorderStyle, umbriel::BorderStyle::Solid);
+  CHECK(o.maximizedEdgesBorderChalk.foreground.has_value());
+  CHECK_EQ(o.maximizedEdgesBorderChalk.patternSets.value_or(0), 6);
   const auto& c = store.config().colors.overview;
   CHECK(c.captionBackground.has_value() && c.captionText.has_value() && c.captionMuted.has_value());
   CHECK_EQ(c.fullscreenBorder[0], 17.0F / 255.0F);
@@ -1854,6 +1863,10 @@ maximized_edges_border_unfocused = "#556677FF"
   CHECK(!store.config().overview.closeButtons);
   CHECK(store.config().overview.captionWrap && store.config().overview.captionBlur);
   CHECK(store.config().overview.captionShowLabels && store.config().overview.captionFont.empty());
+  CHECK_EQ(store.config().overview.captionOpacity, 1.0);
+  CHECK_EQ(store.config().overview.fullscreenBorderStyle, umbriel::BorderStyle::Solid);
+  CHECK_EQ(store.config().overview.maximizedEdgesBorderStyle, umbriel::BorderStyle::Chalk);
+  CHECK(!store.config().overview.maximizedEdgesBorderChalk.foreground.has_value());
   CHECK(!store.config().colors.overview.captionBackground.has_value());
 }
 
