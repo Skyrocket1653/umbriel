@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <optional>
 #include <string_view>
+#include <vector>
 
 namespace umbriel {
   enum class NavigationAnchor { TopLeft, Top, TopRight, Left, Center, Right, BottomLeft, Bottom, BottomRight, Custom };
@@ -123,58 +124,113 @@ namespace umbriel {
         NavigationBox{x + step, y + step, size, size}, NavigationBox{x + 2 * step, y + step, size, size},
     };
   }
-  enum class ControlGroup { Navigation, MoveWindow, NavigateWorkspace, ReorderWorkspace, CreateWorkspace, CreateAndMove };
-  using ControlGroupOrder = std::array<ControlGroup, 6>;
-  inline constexpr ControlGroupOrder kDefaultControlGroupOrder{
-      ControlGroup::Navigation, ControlGroup::MoveWindow, ControlGroup::NavigateWorkspace, ControlGroup::ReorderWorkspace,
-      ControlGroup::CreateWorkspace, ControlGroup::CreateAndMove,
+  enum class ControlGroup {
+    Navigation, MoveWindow, NavigateWorkspace, ReorderWorkspace, CreateWorkspace, CreateAndMove,
+    WindowSize, WindowLayout, WindowClose, WorkspaceManage,
   };
-  inline constexpr std::array<std::string_view, 6> kControlGroupNames{
+  using ControlGroupOrder = std::vector<ControlGroup>;
+  inline const ControlGroupOrder kDefaultControlGroupOrder{
+      ControlGroup::Navigation, ControlGroup::MoveWindow, ControlGroup::WindowSize, ControlGroup::WindowLayout,
+      ControlGroup::WindowClose, ControlGroup::NavigateWorkspace, ControlGroup::ReorderWorkspace,
+      ControlGroup::CreateWorkspace, ControlGroup::CreateAndMove, ControlGroup::WorkspaceManage,
+  };
+  inline constexpr std::array<std::string_view, 10> kControlGroupNames{
       "navigate_window", "move_window", "navigate_workspace", "reorder_workspace", "create_workspace", "create_and_move",
+      "window_size", "window_layout", "window_close", "workspace_manage",
   };
-  constexpr std::optional<ControlGroupOrder> parseControlGroupOrder(const std::array<std::string_view, 6>& names) {
-    ControlGroupOrder order{};
-    std::array<bool, 6> seen{};
-    for (size_t i = 0; i < names.size(); ++i) {
-      auto found = std::find(kControlGroupNames.begin(), kControlGroupNames.end(), names[i]);
+  inline std::optional<ControlGroupOrder> parseControlGroupOrder(const std::vector<std::string_view>& names) {
+    ControlGroupOrder order;
+    std::array<bool, kControlGroupNames.size()> seen{};
+    for (const auto name : names) {
+      auto found = std::find(kControlGroupNames.begin(), kControlGroupNames.end(), name);
       if (found == kControlGroupNames.end() || seen[found - kControlGroupNames.begin()]) {
         return std::nullopt;
       }
       seen[found - kControlGroupNames.begin()] = true;
-      order[i] = static_cast<ControlGroup>(found - kControlGroupNames.begin());
+      order.push_back(static_cast<ControlGroup>(found - kControlGroupNames.begin()));
     }
     return order;
   }
 
-  // First four IDs are focus directions; next four move windows in those same
-  // directions; remaining pairs navigate, reorder, insert, or insert and move.
-  inline constexpr size_t kOverviewControlCount = 16;
-  inline constexpr std::array<std::string_view, 12> kManagementActionNames{
+  // Existing IDs are preserved so directional controls and their actions
+  // remain stable. New IDs have distinct, configurable group membership.
+  enum OverviewManagementControl : size_t {
+    CycleWidth = 16, CycleHeight, Maximize, MaximizeEdges, Fullscreen,
+    ToggleFloating, ToggleTabbed, FocusFloating, CloseWindow, KillWindow,
+    ToggleWorkspaceLayout, DeleteWorkspace, OverviewControlCount,
+  };
+  inline constexpr size_t kOverviewControlCount = OverviewControlCount;
+  inline constexpr std::array<std::string_view, kOverviewControlCount - 4> kManagementActionNames{
       "window-move-or-workspace-up", "window-consume-or-expel-left", "window-move-or-workspace-down",
       "window-consume-or-expel-right", "workspace-previous", "workspace-next", "workspace-move-up", "workspace-move-down",
       "workspace-insert-above", "workspace-insert-below",
       "window-move-to-new-workspace-above", "window-move-to-new-workspace-below",
+      "window-cycle-primary-extent", "window-cycle-secondary-extent", "window-toggle-maximize",
+      "window-toggle-maximize-to-edges", "window-toggle-fullscreen", "window-toggle-floating",
+      "column-toggle-tabbed", "window-focus-switch-floating", "window-close", "window-kill",
+      "workspace-set-layout toggle", "workspace-delete",
   };
+  inline constexpr std::array<std::string_view, kOverviewControlCount - 16> kExtraControlNames{
+      "cycle_width", "cycle_height", "maximize", "maximize_to_edges", "fullscreen", "toggle_floating",
+      "toggle_tabbed", "focus_floating", "close", "force_kill", "toggle_layout", "delete_workspace",
+  };
+  using ExtraControlOrders = std::array<std::vector<size_t>, 4>;
+  inline const ExtraControlOrders kDefaultExtraControlOrders{{
+      {CycleWidth, Maximize, Fullscreen, CycleHeight, MaximizeEdges},
+      {ToggleFloating, ToggleTabbed, FocusFloating},
+      {CloseWindow, KillWindow},
+      {ToggleWorkspaceLayout, DeleteWorkspace},
+  }};
+  inline std::optional<std::vector<size_t>> parseExtraControlOrder(size_t group, const std::vector<std::string_view>& names) {
+    if (group >= kDefaultExtraControlOrders.size()) {
+      return std::nullopt;
+    }
+    std::vector<size_t> result;
+    for (auto name : names) {
+      const auto found = std::find(kExtraControlNames.begin(), kExtraControlNames.end(), name);
+      if (found == kExtraControlNames.end()) {
+        return std::nullopt;
+      }
+      const size_t id = 16 + static_cast<size_t>(found - kExtraControlNames.begin());
+      const auto& allowed = kDefaultExtraControlOrders[group];
+      if (std::find(allowed.begin(), allowed.end(), id) == allowed.end()
+          || std::find(result.begin(), result.end(), id) != result.end()) {
+        return std::nullopt;
+      }
+      result.push_back(id);
+    }
+    return result;
+  }
+
   inline std::optional<std::array<NavigationBox, kOverviewControlCount>> overviewControlBoxes(
       NavigationBox area, NavigationAnchor anchor, int size, int gap, int margin, int customX, int customY,
       bool management, bool createAndMove, const NavigationGridOrder& focusOrder,
       const NavigationGridOrder& moveOrder, const ControlGroupOrder& groupOrder,
-      int groupGap = 12, int sectionGap = 20, const std::array<bool, 4>& reversePairs = {}
+      int groupGap = 12, int sectionGap = 20, const std::array<bool, 4>& reversePairs = {},
+      const ExtraControlOrders& extraOrders = kDefaultExtraControlOrders
   ) {
-    const auto windowSection = [](ControlGroup group) {
+    const auto directional = [](ControlGroup group) {
       return group == ControlGroup::Navigation || group == ControlGroup::MoveWindow;
     };
+    const auto extra = [](ControlGroup group) { return group >= ControlGroup::WindowSize; };
+    const auto extraIndex = [](ControlGroup group) { return static_cast<size_t>(group) - static_cast<size_t>(ControlGroup::WindowSize); };
+    const auto windowSection = [&](ControlGroup group) {
+      return directional(group) || (extra(group) && group != ControlGroup::WorkspaceManage);
+    };
     const auto visible = [&](ControlGroup group) {
-      return group == ControlGroup::Navigation || (management && (group != ControlGroup::CreateAndMove || createAndMove));
+      return (group == ControlGroup::Navigation || (management && (group != ControlGroup::CreateAndMove || createAndMove)))
+          && (!extra(group) || !extraOrders[extraIndex(group)].empty());
     };
     const auto spacing = [&](ControlGroup preceding, ControlGroup following) {
       return windowSection(preceding) == windowSection(following) ? groupGap : sectionGap;
     };
-    const auto groupWidth = [&](ControlGroup group) {
-      return windowSection(group) ? 2 * size + gap : size;
+    const auto columns = [&](ControlGroup group) {
+      return directional(group) ? 2 : extra(group) ? static_cast<int>((extraOrders[extraIndex(group)].size() + 1) / 2) : 1;
     };
-    // Size the grid using exactly the same ordered, visible groups and
-    // category boundaries that will be laid out below.
+    const auto groupWidth = [&](ControlGroup group) {
+      const int cols = columns(group);
+      return cols * size + (cols - 1) * gap;
+    };
     int width = 0;
     std::optional<ControlGroup> previous;
     for (auto group : groupOrder) {
@@ -188,10 +244,12 @@ namespace umbriel {
     if (width > area.width || height > area.height) {
       return std::nullopt;
     }
-    // Reuse the anchor/clamping logic for the whole grid, not the individual groups.
-    const int extra = width - (2 * size + gap);
+    if (width == 0) {
+      return std::array<NavigationBox, kOverviewControlCount>{};
+    }
+    const int extraWidth = width - (2 * size + gap);
     const auto origin = navigationControlBoxes(
-        {area.x, area.y, area.width - extra, area.height}, anchor, size, gap, margin, customX, customY,
+        {area.x, area.y, area.width - extraWidth, area.height}, anchor, size, gap, margin, customX, customY,
         NavigationLayout::Grid
     );
     if (!origin) {
@@ -212,12 +270,18 @@ namespace umbriel {
       if (previous) {
         groupX += spacing(*previous, group);
       }
-      if (windowSection(group)) {
+      if (directional(group)) {
         const auto& requested = group == ControlGroup::Navigation ? focusOrder : moveOrder;
         const auto& order = validNavigationGridOrder(requested) ? requested : kDefaultNavigationGridOrder;
         const size_t base = group == ControlGroup::Navigation ? 0 : 4;
         for (size_t i = 0; i < order.size(); ++i) {
           boxes[base + static_cast<size_t>(order[i])] = cell(static_cast<int>(i % 2), static_cast<int>(i / 2));
+        }
+      } else if (extra(group)) {
+        const auto& order = extraOrders[extraIndex(group)];
+        const size_t cols = static_cast<size_t>(columns(group));
+        for (size_t i = 0; i < order.size(); ++i) {
+          boxes[order[i]] = cell(static_cast<int>(i % cols), static_cast<int>(i / cols));
         }
       } else {
         const size_t pair = static_cast<size_t>(group) - 2;
