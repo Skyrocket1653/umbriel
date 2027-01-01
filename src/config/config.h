@@ -1328,7 +1328,7 @@ namespace umbriel {
       bool captionWrap = true;
       bool captionBlur = true;
       double captionBlurStrength = 1.0;
-      double captionOpacity = 0.75;
+      double captionOpacity = 1.0;
       // Favorite badge keys in preference order, one ASCII character each.
       std::string shortcutKeys = "1234567890";
       // Enable right-button drag navigation in the overview.
@@ -1347,7 +1347,7 @@ namespace umbriel {
         bool createAndMove = false;
         ExtraControlOrders extraOrders = kDefaultExtraControlOrders;
         bool confirmKill = true;
-        double opacity = 0.80;
+        double opacity = 1.0;
         bool blur = false;
         double blurStrength = 1.0;
         int buttonSize = 32;
@@ -1360,6 +1360,11 @@ namespace umbriel {
       // Preserve a focus ring around fullscreen previews without changing the live fullscreen geometry.
       bool fullscreenFocusBorder = true;
       bool maximizedEdgesFocusBorder = true;
+      BorderStyle fullscreenBorderStyle = BorderStyle::Solid;
+      BorderStyle maximizedEdgesBorderStyle = BorderStyle::Chalk;
+      // Optional overrides over the normal global and window-specific chalk settings.
+      ChalkSettings fullscreenBorderChalk;
+      ChalkSettings maximizedEdgesBorderChalk;
       struct Spread {
         bool allWorkspaces = true;
         bool allOutputs = true;

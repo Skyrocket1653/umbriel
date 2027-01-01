@@ -39,7 +39,7 @@ namespace umbriel {
     if (m_xwayland != nullptr) {
       m_xwayland->scheduleFocusClear();
     }
-    if (effects.viewChrome) {
+    if (effects.viewChrome || effects.overviewPresentation) {
       prepareChalkMasks(m_renderer, config());
     }
     // Settle every interaction whose meaning depends on the workspace axis or the

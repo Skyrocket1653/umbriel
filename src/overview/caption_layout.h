@@ -6,6 +6,32 @@
 
 namespace umbriel {
 
+  struct CaptionWindowState {
+    bool floating = false;
+    bool tabbed = false;
+    bool minimized = false;
+    bool fullscreen = false;
+    bool maximizedToEdges = false;
+    bool maximized = false;
+  };
+
+  // Layout membership is independent of the current extent and visibility. Do not
+  // repeat the ordinary maximized state when an edge-maximized client also reports it.
+  inline std::string captionStateText(const CaptionWindowState& state) {
+    std::string text = state.floating ? "Floating" : state.tabbed ? "Tabbed" : "Tiled";
+    if (state.fullscreen) {
+      text += " / Fullscreen";
+    } else if (state.maximizedToEdges) {
+      text += " / Maximized to edges";
+    } else if (state.maximized) {
+      text += " / Maximized";
+    }
+    if (state.minimized) {
+      text += " / Minimized";
+    }
+    return text;
+  }
+
   struct CaptionFields {
     std::string title;
     std::string appId;
