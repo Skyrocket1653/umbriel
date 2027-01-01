@@ -1545,6 +1545,21 @@ namespace umbriel {
         cairo_line_to(cr, 0.03, -0.08);
         cairo_close_path(cr);
         break;
+      case PreviousTab:
+      case NextTab:
+        window();
+        line(-0.10, -0.26, -0.10, -0.12);
+        line(0.10, -0.26, 0.10, -0.12);
+        if (control == PreviousTab) {
+          line(-0.14, 0.06, 0.14, 0.06);
+          line(-0.14, 0.06, -0.04, -0.03);
+          line(-0.14, 0.06, -0.04, 0.15);
+        } else {
+          line(-0.14, 0.06, 0.14, 0.06);
+          line(0.14, 0.06, 0.04, -0.03);
+          line(0.14, 0.06, 0.04, 0.15);
+        }
+        break;
       case ToggleWorkspaceLayout:
         cairo_rectangle(cr, -0.32, -0.28, 0.64, 0.56);
         line(-0.08, -0.28, -0.08, 0.28);
