@@ -426,7 +426,7 @@ namespace umbriel {
     const std::string_view currentSubmap = m_activeSubmaps.empty() ? std::string_view{} : m_activeSubmaps.back();
     const Keybind* best = nullptr;
     for (const Keybind& bind : config().keybinds) {
-      if (bind.mouseChord == 0 || bind.onRelease || bind.submap != currentSubmap
+      if (bind.mouseChord == 0 || bind.chordWindowMs != 0 || bind.onRelease || bind.submap != currentSubmap
           || (m_sessionLocked && !bind.allowWhenLocked)
           || (keyboardShortcutsInhibited() && !bind.allowWhenInhibited)
           || effective != (bind.modifiers | (bind.useMod ? modKey() : 0))
@@ -444,20 +444,31 @@ namespace umbriel {
     return best;
   }
 
-  int Server::mouseChordBufferDelay(MouseChordMask button, uint32_t modifiers) const {
+  const Keybind* Server::matchMouseChordWindow(
+      const MouseChordState& state, MouseChordMask starter, MouseChordMask latest,
+      uint32_t elapsed, uint32_t modifiers, int& windowMs
+  ) const {
     const uint32_t effective = modifiers & ~(WLR_MODIFIER_CAPS | WLR_MODIFIER_MOD2);
     const std::string_view currentSubmap = m_activeSubmaps.empty() ? std::string_view{} : m_activeSubmaps.back();
-    int delay = 0;
+    const Keybind* best = nullptr;
+    windowMs = 0;
     for (const Keybind& bind : config().keybinds) {
-      if (bind.mouseChord != 0 && !bind.onRelease && bind.submap == currentSubmap
-          && (bind.bufferedMouseButtons & button) != 0
-          && (!m_sessionLocked || bind.allowWhenLocked)
-          && (!keyboardShortcutsInhibited() || bind.allowWhenInhibited)
-          && effective == (bind.modifiers | (bind.useMod ? modKey() : 0))) {
-        delay = std::max(delay, bind.chordBufferMs);
+      if (bind.mouseChord == 0 || bind.onRelease || bind.submap != currentSubmap
+          || (m_sessionLocked && !bind.allowWhenLocked)
+          || (keyboardShortcutsInhibited() && !bind.allowWhenInhibited)
+          || effective != (bind.modifiers | (bind.useMod ? modKey() : 0))
+          || !state.windowPrefix(bind.mouseChord, bind.mouseChordStages, bind.mouseChordTriggers,
+                                 starter, latest, elapsed, bind.chordWindowMs)) {
+        continue;
+      }
+      windowMs = std::max(windowMs, bind.chordWindowMs);
+      if (state.matches(bind.mouseChord, latest, bind.mouseChordStages)
+          && (best == nullptr || mouseChordStageCount(bind.mouseChordStages) >
+                                  mouseChordStageCount(best->mouseChordStages))) {
+        best = &bind;
       }
     }
-    return delay;
+    return best;
   }
 
   std::optional<Keybind> Server::handleMouseBind(uint32_t button, uint32_t modifiers, bool* actionExecuted) {
